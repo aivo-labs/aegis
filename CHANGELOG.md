@@ -20,6 +20,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [1.4.0-beta.1] — 2026-12-20 (Tag `v1.4.0-beta.1` on `main`)
+
+### Added
+- **Phase P1.7 (`v1.4`) Brick 2 — Global Fleet ↔ Per-Server View & Per-Process/Container Power Attribution**:
+  - **Rust `/proc` & cgroups Collector (`apps/telemetry-agent/src/collector/processes.rs`)**: continuously measures CPU tick deltas, RSS memory (`statm`), and namespaces/containers (`docker`, `kube-system`, `aegis-system`, `systemd`, `host-system`) across active processes, allocating real hardware RAPL power (**70% CPU + 30% RAM**).
+  - **Per-Server Persistence & API (`apps/backend`)**: stores live process snapshots (`latest_processes`, `memory_used_mb`) per node in `infrastructure_nodes`, exposes `processes` and `telemetry_mode` in `/api/v1/dashboard/energy/telemetry`, and dynamically recalculates per-server workloads.
+  - **Process Explorer & Server Drill-Down (`TelemetryPanel.vue`)**: clickable server cards in *Cluster Nodes*, *Detailed Server View* context banner with one-click return to global view, and dual `Workloads` / `Live Processes` tabs with instant search and sorting by Watts, CPU%, RAM, or CO₂.
+
+### Fixed
+- **Go PostgreSQL Wire Driver (`apps/backend/internal/database/pgwire.go`)**: always drain `ReadyForQuery` (`'Z'`) after `ErrorResponse` (`'E'`), preventing TCP wire protocol desynchronization after SQL errors.
+
+---
+
 ## [1.3.1-beta] — 2026-12-20 (Tag `v1.3.1-beta` on `main`)
 
 ### Added

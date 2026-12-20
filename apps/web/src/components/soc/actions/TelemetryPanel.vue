@@ -115,21 +115,20 @@
             </select>
           </div>
 
-          <!-- Sélecteur Kubernetes Namespaces / Workloads Dokploy -->
+          <!-- Sélecteur Kubernetes Namespaces / Workloads / Cgroups -->
           <div class="flex items-center gap-1.5">
             <span class="text-slate-400 flex items-center gap-1">
-              <span>📦</span>
-              <span>Namespace / Workload :</span>
+              <span>Namespace / Cgroup :</span>
             </span>
             <select 
               v-model="selectedNamespace" 
               @change="refreshData"
               class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-amber-300 font-bold focus:outline-none focus:border-amber-500 cursor-pointer"
             >
-              <option value="all">🌐 Tous les namespaces &amp; workloads</option>
-              <option value="dokploy">🐳 dokploy (aivo.fr, flow n8n, blog, traefik)</option>
-              <option value="aegis-system">🛡️ aegis-system (Cockpit, PEP, DB, Backend)</option>
-              <option value="kube-system">⚙️ kube-system (K8s Control Plane)</option>
+              <option value="all">Tous les namespaces &amp; workloads</option>
+              <option v-for="ns in dynamicNamespaceOptions" :key="ns" :value="ns">
+                {{ ns }}
+              </option>
             </select>
           </div>
 
@@ -159,13 +158,41 @@
             <span>Flux RAPL Direct Actif (&lt; 3s)</span>
           </span>
           <span v-else class="text-cyan-300 flex items-center gap-1">
-            <span>📅</span>
             <span>Historique archivé : {{ activePeriodLabel }}</span>
           </span>
           <span v-if="isSimulatedHistory" class="px-2 py-0.5 rounded bg-amber-950/80 border border-amber-500/40 text-amber-300 text-[10px]" title="Reconstitution basée sur le profil matériel réel mesuré du serveur">
             Profil matériel calibré
           </span>
         </div>
+      </div>
+
+      <!-- Bandeau contextuel lorsqu'un serveur spécifique est sélectionné (Drill-down) -->
+      <div
+        v-if="selectedNodeObj"
+        class="pt-2.5 border-t border-cyan-500/30 flex flex-wrap items-center justify-between gap-3 text-[11px]"
+      >
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-bold uppercase tracking-wider text-[10px]">
+            Vue Serveur Détaillée
+          </span>
+          <strong class="text-white text-xs">{{ selectedNodeObj.hostname }}</strong>
+          <span class="text-slate-400">IP : <span class="text-slate-200">{{ selectedNodeObj.ip }}</span></span>
+          <span class="text-slate-600">•</span>
+          <span class="text-slate-400">{{ selectedNodeObj.provider }}</span>
+          <span v-if="selectedNodeObj.memory_used_mb" class="text-slate-400">
+            • RAM active : <strong class="text-cyan-300">{{ selectedNodeObj.memory_used_mb }} Mo</strong>
+          </span>
+          <span v-if="selectedNodeObj.process_count" class="text-slate-400">
+            • <strong class="text-emerald-300">{{ selectedNodeObj.process_count }}</strong> processus suivis
+          </span>
+        </div>
+        <button
+          type="button"
+          @click="selectNode('all')"
+          class="px-2.5 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 hover:text-white font-semibold cursor-pointer transition-colors text-[11px]"
+        >
+          ← Retour Vue Globale ({{ nodes.length }} serveurs)
+        </button>
       </div>
 
     </div>
@@ -545,32 +572,73 @@
 
     </div>
 
-    <!-- 4. RÉPARTITION PAR WORKLOAD, NAMESPACE KUBERNETES & SERVICES DOKPLOY -->
+    <!-- 4. RÉPARTITION PAR WORKLOAD, PROCESSUS RÉELS & NŒUDS DU CLUSTER -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 font-mono text-xs">
       
-      <!-- COLONNE GAUCHE (2 Tiers) : TABLEAU D'ATTRIBUTION SCAPHANDRE / KEPLER -->
+      <!-- COLONNE GAUCHE (2 Tiers) : WORKLOADS & EXPLORATEUR DE PROCESSUS LIVE -->
       <div class="lg:col-span-2 p-5 rounded-2xl bg-slate-900/70 border border-slate-800/90 flex flex-col justify-between">
         <div>
-          <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3 border-b border-slate-800">
             <div>
-              <h4 class="text-sm font-bold text-white flex items-center gap-2">
-                <span>📦</span>
-                <span>Attribution de l'Énergie par Workload &amp; Namespace</span>
-              </h4>
+              <div class="flex flex-wrap items-center gap-2">
+                <h4 class="text-sm font-bold text-white">
+                  Attribution Énergétique {{ selectedNodeObj ? `— ${selectedNodeObj.hostname}` : '— Cluster Global' }}
+                </h4>
+                <span
+                  :class="[
+                    'px-2 py-0.5 rounded text-[10px] font-bold border',
+                    telemetryMode === 'live_processes'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                      : 'bg-slate-800 text-slate-300 border-slate-700'
+                  ]"
+                >
+                  {{ telemetryMode === 'live_processes' ? 'Mesure réelle /proc + RAPL' : 'Estimation Kepler / cgroup' }}
+                </span>
+              </div>
               <p class="text-[11px] text-slate-400 mt-0.5">
-                Ventilation estimée selon les cycles CPU cgroup (méthode Kepler / Scaphandre)
+                {{ attributionTab === 'processes'
+                  ? 'Consommation exacte par processus (70% ticks CPU + 30% RAM RSS ventilés sur la puissance RAPL)'
+                  : 'Ventilation regroupée par service, conteneur Docker ou namespace sur le périmètre sélectionné' }}
               </p>
             </div>
-            <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 font-bold">
-              {{ workloads.length }} workloads
-            </span>
+
+            <!-- Onglets Workloads vs Processus -->
+            <div class="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-[11px]">
+              <button
+                type="button"
+                @click="attributionTab = 'workloads'"
+                :class="[
+                  'px-2.5 py-1 rounded-md font-bold cursor-pointer transition-colors',
+                  attributionTab === 'workloads'
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                    : 'text-slate-400 hover:text-white'
+                ]"
+              >
+                Workloads ({{ workloads.length }})
+              </button>
+              <button
+                type="button"
+                @click="attributionTab = 'processes'"
+                :class="[
+                  'px-2.5 py-1 rounded-md font-bold cursor-pointer transition-colors',
+                  attributionTab === 'processes'
+                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                    : 'text-slate-400 hover:text-white'
+                ]"
+              >
+                Processus Live ({{ processes.length }})
+              </button>
+            </div>
           </div>
 
-          <!-- Liste des Workloads / Namespaces -->
-          <div class="space-y-3 mt-3">
+          <!-- VUE 1 : WORKLOADS & NAMESPACES -->
+          <div v-if="attributionTab === 'workloads'" class="space-y-3 mt-3">
+            <div v-if="workloads.length === 0" class="py-8 text-center text-slate-500 text-xs">
+              Aucun workload trouvé pour ce filtre.
+            </div>
             <div 
               v-for="wl in workloads" 
-              :key="wl.service"
+              :key="`${wl.namespace}-${wl.service}`"
               class="p-3 rounded-xl bg-slate-950/80 border border-slate-800/80 hover:border-slate-700 transition-all"
             >
               <div class="flex items-center justify-between gap-2">
@@ -581,12 +649,12 @@
                   <span class="text-white font-bold truncate">
                     {{ wl.service }}
                   </span>
-                  <span class="text-[10px] text-slate-500 hidden sm:inline">
+                  <span class="text-[10px] text-slate-500 hidden sm:inline truncate">
                     ({{ wl.type }})
                   </span>
                 </div>
 
-                <div class="flex items-center gap-3 shrink-0">
+                <div class="flex items-center gap-3 shrink-0 tabular-nums">
                   <span v-if="wl.req_count && wl.req_count > 0" class="px-2 py-0.5 rounded bg-cyan-950/70 border border-cyan-700/40 text-cyan-300 text-[10px] font-bold">
                     {{ wl.req_count }} req
                   </span>
@@ -599,35 +667,134 @@
               <div class="w-full bg-slate-900 rounded-full h-1.5 mt-2.5 overflow-hidden">
                 <div 
                   class="bg-gradient-to-r from-cyan-500 to-amber-500 h-1.5 rounded-full" 
-                  :style="{ width: `${wl.share_pct}%` }"
+                  :style="{ width: `${Math.min(100, wl.share_pct)}%` }"
                 ></div>
               </div>
 
               <!-- Ligne de métriques environnementales du workload -->
-              <div class="mt-2 flex flex-wrap items-center justify-between text-[10px] text-slate-400 pt-1.5 border-t border-slate-900">
+              <div class="mt-2 flex flex-wrap items-center justify-between text-[10px] text-slate-400 pt-1.5 border-t border-slate-900 tabular-nums">
                 <span>CPU: <strong class="text-slate-200">{{ wl.cpu_load_pct }}%</strong></span>
+                <span v-if="wl.memory_mb">RAM: <strong class="text-cyan-300">{{ wl.memory_mb }} Mo</strong></span>
                 <span>Énergie: <strong class="text-slate-200">{{ formatKwh(wl.kwh) }}</strong></span>
                 <span>CO₂: <strong class="text-emerald-400">{{ wl.carbon_gco2 }} g</strong></span>
                 <span>Eau: <strong class="text-sky-300">{{ wl.water_liters }} L</strong></span>
               </div>
             </div>
           </div>
+
+          <!-- VUE 2 : EXPLORATEUR DE TOUS LES PROCESSUS ACTIFS -->
+          <div v-else class="space-y-3 mt-3">
+            <!-- Barre de recherche & tri -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <input
+                v-model="processSearch"
+                type="text"
+                placeholder="Filtrer par PID, nom, commande, namespace ou serveur..."
+                class="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-200 text-xs focus:outline-none focus:border-cyan-500"
+              />
+              <div class="flex items-center gap-1 text-[10px]">
+                <span class="text-slate-500 mr-1">Tri :</span>
+                <button
+                  v-for="opt in processSortOptions"
+                  :key="opt.key"
+                  type="button"
+                  @click="processSortBy = opt.key"
+                  :class="[
+                    'px-2 py-1 rounded border cursor-pointer font-bold transition-colors',
+                    processSortBy === opt.key
+                      ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                  ]"
+                >
+                  {{ opt.label }}
+                </button>
+              </div>
+            </div>
+
+            <div v-if="filteredProcesses.length === 0" class="py-8 text-center text-slate-400 text-xs bg-slate-950/60 rounded-xl border border-slate-800/70 px-4">
+              <p class="font-semibold text-slate-300">Aucun snapshot de processus reçu pour ce serveur.</p>
+              <p class="text-[11px] text-slate-500 mt-1">
+                Assurez-vous que <code class="text-cyan-300">telemetry-agent</code> (v1.4+) tourne avec <code class="text-slate-300">/proc</code> monté sur le serveur sélectionné.
+              </p>
+            </div>
+
+            <div v-else class="overflow-x-auto rounded-xl border border-slate-800/80 bg-slate-950/80 max-h-[460px] overflow-y-auto">
+              <table class="w-full text-left border-collapse text-[11px] tabular-nums">
+                <thead class="sticky top-0 bg-slate-900/95 text-slate-400 text-[10px] uppercase tracking-wider border-b border-slate-800">
+                  <tr>
+                    <th class="py-2 px-3">PID</th>
+                    <th class="py-2 px-3">Processus / Commande</th>
+                    <th v-if="!selectedNodeObj" class="py-2 px-3">Serveur</th>
+                    <th class="py-2 px-3">Namespace</th>
+                    <th class="py-2 px-3 text-right">CPU</th>
+                    <th class="py-2 px-3 text-right">RAM</th>
+                    <th class="py-2 px-3 text-right">Puissance</th>
+                    <th class="py-2 px-3 text-right">CO₂</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/60">
+                  <tr
+                    v-for="proc in filteredProcesses"
+                    :key="`${proc.node_id}-${proc.pid}-${proc.name}`"
+                    class="hover:bg-slate-900/70 transition-colors"
+                  >
+                    <td class="py-2 px-3 text-slate-500">{{ proc.pid || '—' }}</td>
+                    <td class="py-2 px-3 max-w-[240px]">
+                      <div class="text-white font-bold truncate" :title="proc.cmdline">{{ proc.name }}</div>
+                      <div class="text-[10px] text-slate-500 truncate" :title="proc.cmdline">{{ proc.cmdline }}</div>
+                    </td>
+                    <td v-if="!selectedNodeObj" class="py-2 px-3">
+                      <button
+                        type="button"
+                        @click="selectNode(proc.node_id)"
+                        class="text-cyan-300 hover:underline cursor-pointer truncate max-w-[120px] block"
+                        title="Filtrer sur ce serveur"
+                      >
+                        {{ proc.hostname }}
+                      </button>
+                    </td>
+                    <td class="py-2 px-3">
+                      <span class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-amber-300 text-[10px]">
+                        {{ proc.namespace }}
+                      </span>
+                    </td>
+                    <td class="py-2 px-3 text-right text-cyan-300">{{ proc.cpu_pct.toFixed(1) }}%</td>
+                    <td class="py-2 px-3 text-right text-slate-200">{{ proc.memory_mb.toFixed(0) }} Mo</td>
+                    <td class="py-2 px-3 text-right">
+                      <span class="text-amber-400 font-bold">{{ proc.watts.toFixed(2) }} W</span>
+                      <span class="text-[10px] text-slate-500 ml-1">({{ proc.share_pct.toFixed(1) }}%)</span>
+                    </td>
+                    <td class="py-2 px-3 text-right text-emerald-400">{{ proc.carbon_gco2.toFixed(2) }} g</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- COLONNE DROITE (1 Tiers) : STATUT DES SERVEURS DU CLUSTER & AUDIT ECOINDEX -->
+      <!-- COLONNE DROITE (1 Tiers) : STATUT DES SERVEURS DU CLUSTER (CLIQUABLES) & AUDIT ECOINDEX -->
       <div class="space-y-5">
         
         <!-- Cartouche Nœuds du Cluster -->
         <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800/90">
           <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
             <h4 class="text-sm font-bold text-white flex items-center gap-2">
-              <span>🖥️</span>
               <span>Nœuds du Cluster</span>
             </h4>
-            <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">
-              {{ nodes.length }} actif{{ nodes.length > 1 ? 's' : '' }}
-            </span>
+            <div class="flex items-center gap-1.5">
+              <button
+                v-if="selectedNode !== 'all'"
+                type="button"
+                @click="selectNode('all')"
+                class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[10px] cursor-pointer transition-colors"
+              >
+                Tous
+              </button>
+              <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">
+                {{ nodes.length }} actif{{ nodes.length > 1 ? 's' : '' }}
+              </span>
+            </div>
           </div>
 
           <div v-if="isLoading && nodes.length === 0" class="py-6 text-center text-slate-500 font-mono text-xs animate-pulse">
@@ -635,26 +802,39 @@
           </div>
 
           <div v-else class="space-y-3">
-            <div 
+            <button
               v-for="node in nodes" 
               :key="node.id"
-              class="p-3 rounded-xl bg-slate-950 border border-slate-800"
+              type="button"
+              @click="selectNode(selectedNode === node.id ? 'all' : node.id)"
+              :class="[
+                'w-full text-left p-3 rounded-xl border transition-all cursor-pointer',
+                selectedNode === node.id
+                  ? 'bg-cyan-950/35 border-cyan-500/70 shadow-sm'
+                  : 'bg-slate-950 border-slate-800 hover:border-slate-600'
+              ]"
             >
               <div class="flex items-center justify-between">
-                <span class="font-bold text-white">{{ node.hostname }}</span>
-                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                <span class="font-bold text-white truncate">{{ node.hostname }}</span>
+                <span class="flex items-center gap-1.5 shrink-0">
+                  <span v-if="selectedNode === node.id" class="text-[9px] uppercase font-bold text-cyan-300">Actif</span>
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                </span>
               </div>
               <div class="text-[11px] text-slate-400 mt-1">
                 IP: <span class="text-slate-200">{{ node.ip }}</span> • {{ node.provider }}
               </div>
-              <div class="text-[10px] text-slate-500 mt-0.5">
+              <div class="text-[10px] text-slate-500 mt-0.5 truncate">
                 {{ node.os_info }} ({{ node.agent }})
               </div>
-              <div class="mt-2 pt-2 border-t border-slate-900 flex items-center justify-between text-[11px]">
-                <span class="text-slate-400">Puissance moyenne :</span>
+              <div class="mt-2 pt-2 border-t border-slate-900 flex items-center justify-between text-[11px] tabular-nums">
+                <span class="text-slate-400">
+                  {{ node.process_count ? `${node.process_count} proc.` : 'Puissance moy.' }}
+                  <span v-if="node.memory_used_mb" class="text-slate-500">· {{ node.memory_used_mb }} Mo</span>
+                </span>
                 <span class="text-amber-400 font-bold">{{ node.avg_watts }} W</span>
               </div>
-            </div>
+            </button>
           </div>
         </div>
 
@@ -728,6 +908,15 @@ const props = withDefaults(defineProps<{
 });
 
 const showCertificateModal = ref(false);
+const attributionTab = ref<'workloads' | 'processes'>('workloads');
+const processSearch = ref('');
+const processSortBy = ref<'watts' | 'cpu_pct' | 'memory_mb' | 'carbon_gco2'>('watts');
+const processSortOptions: Array<{ key: 'watts' | 'cpu_pct' | 'memory_mb' | 'carbon_gco2'; label: string }> = [
+  { key: 'watts', label: 'Watts' },
+  { key: 'cpu_pct', label: 'CPU %' },
+  { key: 'memory_mb', label: 'RAM' },
+  { key: 'carbon_gco2', label: 'CO₂' },
+];
 
 const {
   selectedRange,
@@ -740,11 +929,14 @@ const {
   activeMetric,
   isLoading,
   isSimulatedHistory,
+  telemetryMode,
   summary,
   timeseries,
   workloads,
+  processes,
   nodes,
   availableMonths,
+  availableNamespaces,
   maxYWatts,
   maxYCpu,
   maxYWater,
@@ -759,6 +951,37 @@ const {
   dynamicCarbonAreaSvgPath,
   fetchEnergyTelemetry,
 } = useTelemetry({ isDemo: props.isDemo });
+
+const dynamicNamespaceOptions = computed(() =>
+  availableNamespaces.value.filter(ns => ns && ns !== 'all')
+);
+
+const selectedNodeObj = computed(() => {
+  if (!selectedNode.value || selectedNode.value === 'all') return null;
+  return nodes.value.find(n => n.id === selectedNode.value || n.hostname === selectedNode.value) || null;
+});
+
+function selectNode(nodeId: string) {
+  selectedNode.value = nodeId;
+  selectedNamespace.value = 'all';
+  refreshData();
+}
+
+const filteredProcesses = computed(() => {
+  const q = processSearch.value.trim().toLowerCase();
+  const list = q
+    ? processes.value.filter(p =>
+        p.name.toLowerCase().includes(q) ||
+        p.cmdline.toLowerCase().includes(q) ||
+        p.namespace.toLowerCase().includes(q) ||
+        p.hostname.toLowerCase().includes(q) ||
+        String(p.pid).includes(q)
+      )
+    : [...processes.value];
+
+  const key = processSortBy.value;
+  return list.sort((a, b) => (b[key] || 0) - (a[key] || 0));
+});
 
 const csvExportUrl = computed(() => {
   const params = new URLSearchParams({

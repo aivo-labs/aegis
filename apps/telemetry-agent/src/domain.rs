@@ -1,5 +1,19 @@
 use serde::{Deserialize, Serialize};
 
+/// Consommation énergétique et ressources d'un processus ou conteneur individuel
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ProcessEnergy {
+    pub pid: u32,
+    pub name: String,
+    pub cmdline: String,
+    pub namespace: String,
+    pub service: String,
+    pub cpu_pct: f64,
+    pub memory_mb: f64,
+    pub power_watts: f64,
+    pub share_pct: f64,
+}
+
 /// Structure du payload de télémétrie énergétique transmis à l'API Aegis Gate
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct EnergyPayload {
@@ -10,6 +24,10 @@ pub struct EnergyPayload {
     pub memory_power_watts: f64,
     pub cpu_usage_percent: f64,
     pub energy_joules_delta: f64,
+    #[serde(default)]
+    pub memory_used_mb: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub processes: Vec<ProcessEnergy>,
 }
 
 impl EnergyPayload {
@@ -33,7 +51,15 @@ impl EnergyPayload {
             memory_power_watts,
             cpu_usage_percent,
             energy_joules_delta,
+            memory_used_mb: 0,
+            processes: Vec::new(),
         }
+    }
+
+    pub fn with_processes(mut self, processes: Vec<ProcessEnergy>, memory_used_mb: u64) -> Self {
+        self.processes = processes;
+        self.memory_used_mb = memory_used_mb;
+        self
     }
 }
 
