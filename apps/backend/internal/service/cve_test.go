@@ -1,6 +1,9 @@
 package service
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -208,5 +211,90 @@ func TestAuditService_DriftAndRemediation(t *testing.T) {
 	cfg := auditSvc.UpdateScheduleConfig(true, "aegis.aivo.fr", 6)
 	if !cfg.Enabled || cfg.IntervalHours != 6 || cfg.TargetDomain != "aegis.aivo.fr" {
 		t.Errorf("Unexpected schedule config: %+v", cfg)
+	}
+}
+
+func TestCveService_SyncCertFr_AvisAndJSONEnrichment(t *testing.T) {
+	jsonHits := 0
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/alerte/feed/":
+			w.Header().Set("Content-Type", "application/xml")
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>Alertes</title></channel></rss>`))
+		case "/avis/feed/":
+			w.Header().Set("Content-Type", "application/xml")
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0"><channel><title>CERT-FR Avis</title>
+  <item>
+    <title>Vulnérabilité dans Keycloak (17 décembre 2026)</title>
+    <link>` + srv.URL + `/avis/CERTFR-2026-AVI-1744/</link>
+    <description>Une vulnérabilité a été découverte dans Keycloak. Elle permet à un attaquant de provoquer un contournement de la politique de sécurité.</description>
+    <pubDate>Thu, 17 Dec 2026 00:00:00 +0000</pubDate>
+  </item>
+</channel></rss>`))
+		case "/avis/CERTFR-2026-AVI-1744/json/":
+			jsonHits++
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{
+				"reference": "CERTFR-2026-AVI-1744",
+				"title": "Vulnérabilité dans Keycloak",
+				"summary": "Une vulnérabilité a été découverte dans Keycloak. Elle permet à un attaquant de provoquer un contournement de la politique de sécurité.",
+				"content": "| [CVE-2026-127227](https://www.cve.org/CVERecord?id=CVE-2026-127227) | [9.8](https://nvd.nist.gov) |",
+				"cves": [{"name": "CVE-2026-127227", "url": "https://www.cve.org/CVERecord?id=CVE-2026-127227"}],
+				"affected_systems": [{"description": "Keycloak versions antérieures à 26.8.3", "product": {"name": "Keycloak", "vendor": {"name": "Keycloak"}}}]
+			}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	svc := NewCveService()
+	svc.certFrURL = srv.URL + "/alerte/feed/"
+	svc.certFrAvisURL = srv.URL + "/avis/feed/"
+
+	report, err := svc.SyncCertFr(context.Background(), "fr")
+	if err != nil {
+		t.Fatalf("SyncCertFr failed: %v", err)
+	}
+	if report.NewIngested != 1 {
+		t.Fatalf("Expected 1 newly ingested CVE from Avis feed, got %d", report.NewIngested)
+	}
+
+	var found *domain.CVEWarning
+	for _, c := range svc.GetFeed("fr") {
+		if c.ID == "CVE-2026-127227" {
+			cp := c
+			found = &cp
+			break
+		}
+	}
+	if found == nil {
+		t.Fatalf("Expected CVE-2026-127227 (CERTFR-2026-AVI-1744) in feed")
+	}
+	if found.CVSS != "9.8" {
+		t.Errorf("Expected CVSS 9.8, got %s", found.CVSS)
+	}
+	if found.Severity != "CRITICAL" {
+		t.Errorf("Expected CRITICAL severity for CVSS 9.8, got %s", found.Severity)
+	}
+	if !strings.Contains(found.Component, "Keycloak") || !strings.Contains(found.Component, "CERTFR-2026-AVI-1744") {
+		t.Errorf("Unexpected component: %q", found.Component)
+	}
+	if !strings.Contains(found.AffectedVersions, "26.8.3") {
+		t.Errorf("Expected affected version < 26.8.3, got %q", found.AffectedVersions)
+	}
+
+	// Second sync must be idempotent and skip redundant JSON fetch
+	report2, err := svc.SyncCertFr(context.Background(), "fr")
+	if err != nil {
+		t.Fatalf("Second SyncCertFr failed: %v", err)
+	}
+	if report2.NewIngested != 0 {
+		t.Errorf("Expected 0 newly ingested on second sync, got %d", report2.NewIngested)
+	}
+	if jsonHits != 1 {
+		t.Errorf("Expected JSON endpoint to be called once, got %d", jsonHits)
 	}
 }
