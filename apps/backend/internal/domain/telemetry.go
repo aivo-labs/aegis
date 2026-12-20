@@ -32,15 +32,29 @@ type EgressTelemetry struct {
 	Metadata      map[string]any `json:"metadata,omitempty"`
 }
 
-// EnergyTelemetry contient les mesures de puissance matérielle (RAPL / Scaphandre).
+// ProcessTelemetry représente la consommation énergétique et les ressources d'un processus actif sur un nœud.
+type ProcessTelemetry struct {
+	PID        int     `json:"pid"`
+	Name       string  `json:"name"`
+	Cmdline    string  `json:"cmdline"`
+	Namespace  string  `json:"namespace"`
+	Service    string  `json:"service"`
+	CPUPct     float64 `json:"cpu_pct"`
+	MemoryMB   float64 `json:"memory_mb"`
+	PowerWatts float64 `json:"power_watts"`
+	SharePct   float64 `json:"share_pct"`
+}
+
+// EnergyTelemetry contient les mesures de puissance matérielle (RAPL / Scaphandre) et les processus actifs.
 type EnergyTelemetry struct {
-	TenantID             string  `json:"tenant_id"`
-	Hostname             string  `json:"hostname"`
-	IPAddress            string  `json:"ip_address"`
-	Provider             string  `json:"provider,omitempty"`
-	CPUPowerWatts        float64 `json:"cpu_power_watts"`
-	RAMPowerWatts        float64 `json:"ram_power_watts"`
-	EnergyConsumedJoules float64 `json:"energy_consumed_joules"`
-	CPUUtilizationPct    float64 `json:"cpu_utilization_pct"`
-	MemoryUsedMB         int     `json:"memory_used_mb"`
+	TenantID             string             `json:"tenant_id"`
+	Hostname             string             `json:"hostname"`
+	IPAddress            string             `json:"ip_address"`
+	Provider             string             `json:"provider,omitempty"`
+	CPUPowerWatts        float64            `json:"cpu_power_watts"`
+	RAMPowerWatts        float64            `json:"ram_power_watts"`
+	EnergyConsumedJoules float64            `json:"energy_consumed_joules"`
+	CPUUtilizationPct    float64            `json:"cpu_utilization_pct"`
+	MemoryUsedMB         int                `json:"memory_used_mb"`
+	Processes            []ProcessTelemetry `json:"processes,omitempty"`
 }

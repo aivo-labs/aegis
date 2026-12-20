@@ -48,6 +48,9 @@ func EnsureDatabaseSchema(db *PgClient, defaultTenantID string) {
 		`UPDATE infrastructure_nodes SET provider = 'ovhcloud' WHERE provider = 'scaleway';`,
 		`DELETE FROM infrastructure_nodes a USING infrastructure_nodes b WHERE a.id < b.id AND a.tenant_id = b.tenant_id AND a.hostname = b.hostname;`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS uq_nodes_tenant_host ON infrastructure_nodes(tenant_id, hostname);`,
+		`ALTER TABLE infrastructure_nodes ADD COLUMN IF NOT EXISTS latest_processes JSONB NOT NULL DEFAULT '[]'::jsonb;`,
+		`ALTER TABLE infrastructure_nodes ADD COLUMN IF NOT EXISTS latest_processes_at TIMESTAMPTZ;`,
+		`ALTER TABLE infrastructure_nodes ADD COLUMN IF NOT EXISTS memory_used_mb INT NOT NULL DEFAULT 0;`,
 
 		`CREATE TABLE IF NOT EXISTS security_audit_logs (
 			id BIGSERIAL,

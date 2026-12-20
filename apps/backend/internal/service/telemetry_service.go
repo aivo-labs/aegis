@@ -114,6 +114,34 @@ func (s *TelemetryService) IngestEnergy(t domain.EnergyTelemetry) error {
 	// Plafonnement strict du CPU entre 0.0 et 100.0% pour respecter la contrainte CHECK PostgreSQL
 	cpuUtil := math.Max(0.0, math.Min(100.0, t.CPUUtilizationPct))
 
+	// Mise à jour du snapshot temps réel des processus et de la RAM sur le nœud
+	if len(t.Processes) > 0 {
+		if procsJSON, err := json.Marshal(t.Processes); err == nil {
+			_ = s.db.Exec(fmt.Sprintf(`
+				UPDATE infrastructure_nodes
+				SET latest_processes = %s::jsonb,
+				    latest_processes_at = CURRENT_TIMESTAMP,
+				    memory_used_mb = %d,
+				    status = 'active',
+				    updated_at = CURRENT_TIMESTAMP
+				WHERE id = %s;`,
+				database.QuoteLiteral(string(procsJSON)),
+				t.MemoryUsedMB,
+				database.QuoteLiteral(nodeID),
+			))
+		}
+	} else if t.MemoryUsedMB > 0 {
+		_ = s.db.Exec(fmt.Sprintf(`
+			UPDATE infrastructure_nodes
+			SET memory_used_mb = %d,
+			    status = 'active',
+			    updated_at = CURRENT_TIMESTAMP
+			WHERE id = %s;`,
+			t.MemoryUsedMB,
+			database.QuoteLiteral(nodeID),
+		))
+	}
+
 	insertSQL := fmt.Sprintf(`
 		INSERT INTO telemetry_energy_metrics (
 			node_id, tenant_id, cpu_power_watts, ram_power_watts, energy_consumed_joules, cpu_utilization_pct, memory_used_mb, timestamp

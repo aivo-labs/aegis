@@ -7,12 +7,14 @@ import (
 	"hash/crc32"
 	"io"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/aivo-labs/aegis/backend/internal/database"
+	"github.com/aivo-labs/aegis/backend/internal/domain"
 )
 
 type DashboardService struct {
@@ -1640,8 +1642,20 @@ func (s *DashboardService) GetEnergyTelemetry(timeRange, fromDate, toDate, month
 		})
 	}
 
-	// 5. Nodes List
+	// 5. Nodes List & Live Per-Server Process Telemetry (Phase v1.4)
 	nodesList := make([]map[string]any, 0)
+	processesList := make([]map[string]any, 0)
+	availableNamespaces := []string{"all", "dokploy", "aegis-system", "kube-system"}
+	telemetryMode := "estimated_workloads"
+
+	type liveProcAgg struct {
+		NodeID     string
+		Hostname   string
+		Proc       domain.ProcessTelemetry
+	}
+	scopedProcs := make([]liveProcAgg, 0)
+	scopedTotalWatts := 0.0
+
 	if s.db != nil {
 		nodeRows, _ := s.db.Query(fmt.Sprintf(`
 			SELECT DISTINCT ON (n.hostname)
@@ -1653,6 +1667,9 @@ func (s *DashboardService) GetEnergyTelemetry(timeRange, fromDate, toDate, month
 				n.scaphandre_agent_version,
 				n.status,
 				n.updated_at,
+				COALESCE(n.memory_used_mb, 0) AS memory_used_mb,
+				COALESCE(n.latest_processes::text, '[]') AS latest_processes,
+				COALESCE(n.latest_processes_at::text, '') AS latest_processes_at,
 				COALESCE((
 					SELECT ROUND(AVG(m.cpu_power_watts + m.ram_power_watts)::numeric, 2)
 					FROM telemetry_energy_metrics m
@@ -1666,6 +1683,7 @@ func (s *DashboardService) GetEnergyTelemetry(timeRange, fromDate, toDate, month
 			if isHexContainerID(h) {
 				continue
 			}
+			nID := nr.String("id")
 			provider := strings.TrimSpace(nr.String("provider"))
 			if provider == "" || provider == "scaleway" || provider == "ovhcloud" {
 				provider = "OVHcloud / KVM VPS"
@@ -1682,34 +1700,185 @@ func (s *DashboardService) GetEnergyTelemetry(timeRange, fromDate, toDate, month
 			if osInfo == "" || osInfo == "Linux" {
 				osInfo = "Linux 6.8 (Kernel /proc/stat & RAPL)"
 			}
+
+			var nodeProcs []domain.ProcessTelemetry
+			rawProcsJSON := strings.TrimSpace(nr.String("latest_processes"))
+			if rawProcsJSON != "" && rawProcsJSON != "[]" {
+				_ = json.Unmarshal([]byte(rawProcsJSON), &nodeProcs)
+			}
+
+			matchesScope := nodeID == "" || nodeID == "all" || nID == nodeID || strings.EqualFold(h, nodeID)
+			if matchesScope && len(nodeProcs) > 0 {
+				for _, p := range nodeProcs {
+					scopedProcs = append(scopedProcs, liveProcAgg{
+						NodeID:   nID,
+						Hostname: h,
+						Proc:     p,
+					})
+					scopedTotalWatts += p.PowerWatts
+				}
+			}
+
 			nodesList = append(nodesList, map[string]any{
-				"id":        nr.String("id"),
-				"hostname":  h,
-				"ip":        nr.String("ip"),
-				"provider":  provider,
-				"os_info":   osInfo,
-				"agent":     nr.String("scaphandre_agent_version"),
-				"status":    nr.String("status"),
-				"avg_watts": nWatts,
-				"kwh":       nKwh,
-				"carbon_kg": nCarbonKg,
-				"share_pct": roundFloat(100.0/math.Max(1.0, float64(len(nodeRows))), 1),
+				"id":                  nID,
+				"hostname":            h,
+				"ip":                  nr.String("ip"),
+				"provider":            provider,
+				"os_info":             osInfo,
+				"agent":               nr.String("scaphandre_agent_version"),
+				"status":              nr.String("status"),
+				"avg_watts":           nWatts,
+				"kwh":                 nKwh,
+				"carbon_kg":           nCarbonKg,
+				"memory_used_mb":      nr.Int("memory_used_mb"),
+				"process_count":       len(nodeProcs),
+				"latest_processes_at": nr.String("latest_processes_at"),
+				"share_pct":           roundFloat(100.0/math.Max(1.0, float64(len(nodeRows))), 1),
 			})
 		}
 	}
+
+	// Si des processus réels sont remontés par telemetry-agent sur le périmètre sélectionné,
+	// ils remplacent l'estimation statique pour les workloads et alimentent l'explorateur de processus.
+	if len(scopedProcs) > 0 {
+		telemetryMode = "live_processes"
+		if scopedTotalWatts <= 0 {
+			scopedTotalWatts = math.Max(avgWatts, 0.01)
+		}
+
+		nsSet := map[string]bool{"all": true}
+		type wlKey struct {
+			namespace string
+			service   string
+		}
+		type wlAcc struct {
+			namespace string
+			service   string
+			watts     float64
+			cpuPct    float64
+			memMB     float64
+			procCount int
+			hosts     map[string]bool
+		}
+		wlMap := make(map[wlKey]*wlAcc)
+
+		for _, sp := range scopedProcs {
+			p := sp.Proc
+			ns := strings.TrimSpace(p.Namespace)
+			if ns == "" {
+				ns = "host-system"
+			}
+			svc := strings.TrimSpace(p.Service)
+			if svc == "" {
+				svc = p.Name
+			}
+			nsSet[ns] = true
+
+			if namespace != "" && namespace != "all" && ns != namespace {
+				continue
+			}
+
+			share := p.PowerWatts / scopedTotalWatts
+			pKwh := roundFloat(totalKwh*share, 4)
+			pCo2 := roundFloat(totalCarbonGco2*share, 2)
+			pWater := roundFloat(waterUsageLiters*share, 3)
+
+			processesList = append(processesList, map[string]any{
+				"pid":          p.PID,
+				"name":         p.Name,
+				"cmdline":      p.Cmdline,
+				"namespace":    ns,
+				"service":      svc,
+				"node_id":      sp.NodeID,
+				"hostname":     sp.Hostname,
+				"cpu_pct":      roundFloat(p.CPUPct, 2),
+				"memory_mb":    roundFloat(p.MemoryMB, 1),
+				"watts":        roundFloat(p.PowerWatts, 3),
+				"share_pct":    roundFloat(share*100.0, 2),
+				"kwh":          pKwh,
+				"carbon_gco2":  pCo2,
+				"water_liters": pWater,
+			})
+
+			key := wlKey{namespace: ns, service: svc}
+			acc, exists := wlMap[key]
+			if !exists {
+				acc = &wlAcc{
+					namespace: ns,
+					service:   svc,
+					hosts:     make(map[string]bool),
+				}
+				wlMap[key] = acc
+			}
+			acc.watts += p.PowerWatts
+			acc.cpuPct += p.CPUPct
+			acc.memMB += p.MemoryMB
+			acc.procCount++
+			acc.hosts[sp.Hostname] = true
+		}
+
+		sort.Slice(processesList, func(i, j int) bool {
+			wi, _ := processesList[i]["watts"].(float64)
+			wj, _ := processesList[j]["watts"].(float64)
+			return wi > wj
+		})
+
+		liveWorkloads := make([]map[string]any, 0, len(wlMap))
+		for _, acc := range wlMap {
+			share := acc.watts / scopedTotalWatts
+			hostNames := make([]string, 0, len(acc.hosts))
+			for hn := range acc.hosts {
+				hostNames = append(hostNames, hn)
+			}
+			sort.Strings(hostNames)
+			liveWorkloads = append(liveWorkloads, map[string]any{
+				"namespace":     acc.namespace,
+				"service":       acc.service,
+				"type":          fmt.Sprintf("%d processus • %.0f Mo RAM (%s)", acc.procCount, acc.memMB, strings.Join(hostNames, ", ")),
+				"share_pct":     roundFloat(share*100.0, 1),
+				"watts":         roundFloat(acc.watts, 2),
+				"cpu_load_pct":  roundFloat(acc.cpuPct, 1),
+				"memory_mb":     roundFloat(acc.memMB, 1),
+				"process_count": acc.procCount,
+				"kwh":           roundFloat(totalKwh*share, 4),
+				"carbon_gco2":   roundFloat(totalCarbonGco2*share, 2),
+				"water_liters":  roundFloat(waterUsageLiters*share, 3),
+				"req_count":     0,
+			})
+		}
+		sort.Slice(liveWorkloads, func(i, j int) bool {
+			wi, _ := liveWorkloads[i]["watts"].(float64)
+			wj, _ := liveWorkloads[j]["watts"].(float64)
+			return wi > wj
+		})
+		workloadsList = liveWorkloads
+
+		dynNamespaces := make([]string, 0, len(nsSet))
+		dynNamespaces = append(dynNamespaces, "all")
+		for ns := range nsSet {
+			if ns != "all" {
+				dynNamespaces = append(dynNamespaces, ns)
+			}
+		}
+		sort.Strings(dynNamespaces[1:])
+		availableNamespaces = dynNamespaces
+	}
+
 	if len(nodesList) == 0 {
 		nodesList = append(nodesList, map[string]any{
-			"id":         "vps-main-01",
-			"hostname":   "vps-main-01 (Ce serveur)",
-			"ip":         "198.51.100.10",
-			"provider":   "OVHcloud / KVM VPS",
-			"os_info":    "Linux 6.8 (Kernel /proc/stat & RAPL)",
-			"agent":      "Scaphandre v4.3.0",
-			"status":     "active",
-			"avg_watts":  avgWatts,
-			"kwh":        totalKwh,
-			"carbon_kg":  totalCarbonKg,
-			"share_pct":  100.0,
+			"id":             "vps-main-01",
+			"hostname":       "vps-main-01 (Ce serveur)",
+			"ip":             "198.51.100.10",
+			"provider":       "OVHcloud / KVM VPS",
+			"os_info":        "Linux 6.8 (Kernel /proc/stat & RAPL)",
+			"agent":          "Scaphandre v4.3.0",
+			"status":         "active",
+			"avg_watts":      avgWatts,
+			"kwh":            totalKwh,
+			"carbon_kg":      totalCarbonKg,
+			"memory_used_mb": 0,
+			"process_count":  0,
+			"share_pct":      100.0,
 		})
 	}
 
@@ -1721,6 +1890,7 @@ func (s *DashboardService) GetEnergyTelemetry(timeRange, fromDate, toDate, month
 			"to":   end.Format(time.RFC3339),
 		},
 		"is_simulated_history": isSimulated,
+		"telemetry_mode":       telemetryMode,
 		"sample_count":         sampleCount,
 		"summary": map[string]any{
 			"instant_watts":             liveWatts,
@@ -1749,9 +1919,10 @@ func (s *DashboardService) GetEnergyTelemetry(timeRange, fromDate, toDate, month
 		"timeseries":           timeseries,
 		"nodes":                nodesList,
 		"workloads":            workloadsList,
+		"processes":            processesList,
 		"available_ranges":     []string{"1h", "24h", "7d", "30d", "month", "year", "custom"},
 		"available_months":     []string{"2026-11", "2026-10", "2026-09", "2026-08", "2026-07"},
-		"available_namespaces": []string{"all", "dokploy", "aegis-system", "kube-system"},
+		"available_namespaces": availableNamespaces,
 	}, nil
 }
 

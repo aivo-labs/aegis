@@ -1,6 +1,7 @@
 pub mod composite;
 pub mod cpu;
 pub mod process_spawn;
+pub mod processes;
 pub mod rapl;
 pub mod scaphandre;
 pub mod vps;

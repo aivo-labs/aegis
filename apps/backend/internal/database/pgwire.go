@@ -435,6 +435,7 @@ func (c *PgClient) execSimpleQueryLocked(sql string) ([]PgRow, error) {
 
 	var columns []string
 	var rows []PgRow
+	var queryErr error
 
 	for {
 		msgType, msgBody, err := readWireMessage(c.conn)
@@ -488,9 +489,12 @@ func (c *PgClient) execSimpleQueryLocked(sql string) ([]PgRow, error) {
 		case 'C':
 			// CommandComplete
 		case 'E':
-			return nil, fmt.Errorf("erreur postgres: %s", parseErrorResponse(msgBody))
+			queryErr = fmt.Errorf("erreur postgres: %s", parseErrorResponse(msgBody))
 		case 'Z':
-			// ReadyForQuery
+			// ReadyForQuery : toujours drainer jusqu'à 'Z' pour ne jamais désynchroniser la connexion TCP
+			if queryErr != nil {
+				return nil, queryErr
+			}
 			return rows, nil
 		case 'N', 'A', 'I':
 			// NoticeResponse, NotificationResponse, EmptyQueryResponse

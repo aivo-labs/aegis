@@ -67,6 +67,32 @@ func (h *TelemetryHandler) IngestEnergy(w http.ResponseWriter, r *http.Request) 
 
 	ipAddr := resolveRemoteIP(r, httputil.AsString(body, "ip_address", ""))
 
+	var procs []domain.ProcessTelemetry
+	if rawProcs, ok := body["processes"].([]any); ok && len(rawProcs) > 0 {
+		limit := len(rawProcs)
+		if limit > 60 {
+			limit = 60
+		}
+		procs = make([]domain.ProcessTelemetry, 0, limit)
+		for i := 0; i < limit; i++ {
+			pm, ok := rawProcs[i].(map[string]any)
+			if !ok {
+				continue
+			}
+			procs = append(procs, domain.ProcessTelemetry{
+				PID:        httputil.AsInt(pm, "pid", 0),
+				Name:       httputil.AsString(pm, "name", "unknown"),
+				Cmdline:    httputil.AsString(pm, "cmdline", ""),
+				Namespace:  httputil.AsString(pm, "namespace", "host-system"),
+				Service:    httputil.AsString(pm, "service", httputil.AsString(pm, "name", "unknown")),
+				CPUPct:     httputil.AsFloat(pm, "cpu_pct", 0),
+				MemoryMB:   httputil.AsFloat(pm, "memory_mb", 0),
+				PowerWatts: httputil.AsFloat(pm, "power_watts", 0),
+				SharePct:   httputil.AsFloat(pm, "share_pct", 0),
+			})
+		}
+	}
+
 	payload := domain.EnergyTelemetry{
 		TenantID:             httputil.AsString(body, "tenant_id", ""),
 		Hostname:             hostname,
@@ -77,12 +103,13 @@ func (h *TelemetryHandler) IngestEnergy(w http.ResponseWriter, r *http.Request) 
 		EnergyConsumedJoules: energyJoules,
 		CPUUtilizationPct:    cpuUtil,
 		MemoryUsedMB:         httputil.AsInt(body, "memory_used_mb", 0),
+		Processes:            procs,
 	}
 	if err := h.telemetryService.IngestEnergy(payload); err != nil {
 		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		return
 	}
-	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"status": "ingested", "type": "energy"})
+	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"status": "ingested", "type": "energy", "processes_count": len(procs)})
 }
 
 func (h *TelemetryHandler) IngestIngress(w http.ResponseWriter, r *http.Request) {
