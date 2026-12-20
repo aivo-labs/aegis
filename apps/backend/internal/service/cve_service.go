@@ -30,6 +30,7 @@ type CveService struct {
 	mu             sync.RWMutex
 	dynamicCves    []domain.CVEWarning
 	certFrURL      string
+	certFrAvisURL  string
 	httpClient     *http.Client
 	lastSyncReport *CertFrSyncReport
 	db             *database.PgClient
@@ -41,9 +42,10 @@ func NewCveService(db ...*database.PgClient) *CveService {
 		pg = db[0]
 	}
 	s := &CveService{
-		certFrURL:  DefaultCertFrFeedURL,
-		httpClient: &http.Client{Timeout: 8 * time.Second},
-		db:         pg,
+		certFrURL:     DefaultCertFrFeedURL,
+		certFrAvisURL: DefaultCertFrAvisFeedURL,
+		httpClient:    &http.Client{Timeout: 10 * time.Second},
+		db:            pg,
 	}
 	if s.db != nil {
 		s.loadPersistedCves()

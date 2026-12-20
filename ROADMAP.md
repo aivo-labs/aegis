@@ -25,6 +25,8 @@ Every item is tracked strictly by **implementation status (`✅ Delivered`, `�
 | **P0/P1** | **#5 Continuous Passive Posture, PQC (`ML-KEM`), CERT-FR & Remediation** | **✅ Delivered (v1.2)** | **P1 (High)** | `apps/backend/internal/scanner/`, `service/audit_service.go`, `web` | Scheduled periodic audits (`6h`/`12h`/`24h`), posture drift detection, guided Traefik/Nginx/Caddy/PHP snippets, PQC `X25519MLKEM768` & CVSS-weighted scoring |
 | **Hardening** | **v1.2.1/v1.2.2 TimescaleDB Failover, Rust Worker Filter & Sovereign Precision UI** | **✅ Delivered (v1.2.2)** | **P1 (High)** | `apps/backend/internal/database/`, `telemetry-agent`, `web`, `aegis-cloud` | `/etc/hosts` Docker link & dynamic `lastGoodIP` failover (zero 500s), benign worker spawn filter, CPU clamping `[0, 100]%`, Ollama micro-SLM resilience & anti-vibe UI/UX overhaul |
 | **v1.3 (P1.5)** | **#5-Bis "Anti-Artex" Shield (Autonomous Offensive AI Defense)** | **✅ Delivered (v1.3)** | **P1.5 (High)** | `gate-proxy`, `egress-gateway` | Opaque `403`, Adaptive Tarpit & Canary Honeypot anti-LLM, OAST/LOTC Sinkhole (`interact.sh`), API BOLA/IDOR/Swagger shield, UA mismatch & BFF Context-Binding |
+| **v1.3.1 (P1.6)** | **P0 Security Hardening, CTF Arena & Full CERT-FR Sync** | **✅ Delivered (v1.3.1+)** | **P0 (Critical)** | `gate-proxy`, `backend` | Control-Plane lockdown, anti-spoofing IP, strict OIDC PKCE, and dual CERT-FR ingestion (`alerte/feed` + `avis/feed` + ANSSI JSON enrichment) |
+| **v1.4 (P1.7)** | **Multi-Server Cockpit, Process Power Attribution, Live Server Diagnostics & Isometric Topology** | **🚧 In Progress** | **P1.7 (High)** | `telemetry-agent`, `backend`, `web` | Global fleet ↔ per-server view, real RAPL per-process/container watts, continuous per-server update posture, live frugal SVG isometric network map |
 | **P2** | **#6 L3/L4 eBPF / XDP Kernel Filter, `SIGKILL` Kill-Switch & CVE Audit** | **⏳ In Design** | **P2 (Medium)** | `apps/telemetry-agent/src/` | NIC-level `XDP_DROP` (`< 0.005 ms`) against malformed TCP SYN options, active `< 10 ms` `SIGKILL` on rogue shell spawn + `uname -r` alerts |
 | **P2** | **#7 Enterprise DNS Filtering & Shadow IT (DoH/DoT)** | **⏳ Planned** | **P2 (Medium)** | `apps/egress-gateway/src/` | Central DHCP/`:5053` + remote DoH/DoT resolver regulating RAT tools (TeamViewer, AnyDesk, RustDesk) in Prod/DMZ |
 | **P2** | **#8 Frugal Rust Endpoint Agent (`< 10 MB`) & PQC `mTLS`** | **⏳ In Design** | **P2 (Medium)** | New `aegis-node-agent` (Rust) + `web` | Cross-platform workstation CVE & hygiene probe over **hybrid post-quantum `mTLS` (`X25519MLKEM768`)** + conditional access |
@@ -142,6 +144,25 @@ Before listing upcoming P2/P3 locks, the following capabilities are **already im
   3. **Pure BFF OIDC Hardening & Cryptographic Secret Generation**: Disabled unauthenticated admin auto-login by default (gated behind explicit `AEGIS_ALLOW_DEMO_AUTH=true`, forcibly disabled in CTF mode), enforced PKCE `state` validation and real `tokenEndpoint` code exchange, and replaced static fallback session secrets with ephemeral 256-bit cryptographic keys.
   4. **WAF L7 Surface Expansion & Anti-Auto-DoS Caps**: Expanded inspection to HTTP headers (`Referer`, `User-Agent`, `X-Forwarded-Host`, non-session `Cookie`), blocked `/api/*.css` static-extension bypasses, hardened XSS/RCE/SSRF regexes, bounded M2M/control body buffers, and capped concurrent Tarpit slots (`MAX_CONCURRENT_TARPIT = 50`) for `e2-micro` resilience.
   5. **CTF Production Defaults**: Enabled `AEGIS_STEALTH_BLOCK=true` and `AEGIS_ALLOW_DEMO_AUTH=false` by default in [`docker-compose.ctf.yml`](docker-compose.ctf.yml).
+
+---
+
+## 🖥️ Phase P1.7 (v1.4) — Multi-Server Cockpit, Process Observability & Isometric Topology (🚧 In Progress)
+
+- **Status:** 🚧 In Progress (`v1.4`)
+- **Priority:** High (**P1.7** — Multi-node SOC ergonomics, granular GreenOps telemetry & continuous per-server posture)
+- **Technical Plan (4 Ordered Bricks):**
+  1. **Full CERT-FR Ingestion — Alerts + Advisories with ANSSI JSON Enrichment (`certfr_sync.go`)**:
+     - Dual official RSS sync covering both `https://www.cert.cyber.gouv.fr/alerte/feed/` (`CERTFR-YYYY-ALE-XXX`) **and** `https://www.cert.cyber.gouv.fr/avis/feed/` (`CERTFR-YYYY-AVI-XXXX`), enriched directly via ANSSI's public JSON endpoint (`/avis/<ref>/json/`) to extract real `CVE-YYYY-XXXX` IDs, CVSS scores, affected versions (e.g., Keycloak, Traefik, PHP, Node.js, PostgreSQL, Linux), and vendor remediation links.
+  2. **Global Fleet ↔ Per-Server View & Per-Process/Container Energy Attribution (`telemetry-agent`, `backend`, `web`)**:
+     - Persistent global server selector driving all Cockpit views (fleet-wide aggregation + full per-server drill-down).
+     - Real process & container telemetry in `telemetry-agent` (Rust `/proc/[pid]/stat`, `/proc/[pid]/cmdline`, Docker cgroups) allocating actual hardware RAPL power (Watts / Joules / gCO₂ / RAM / CPU%) per running process/container instead of static workload estimates.
+  3. **Continuous Per-Server Diagnostics & Live Update Posture (`telemetry-agent`, `audit_service.go`, `AuditPanel.vue`)**:
+     - Automatic binding between each enrolled server, its exposed domains, and a lightweight read-only software inventory (kernel `uname -r`, running services, container images).
+     - Continuous cross-referencing against CERT-FR (Alerts + Advisories) and scheduled passive audits so authenticated users see an always-up-to-date list of required updates per server.
+  4. **Real-Time Isometric Network Topology (`apps/web/src/components/soc/`)**:
+     - Frugal **native SVG isometric view** (zero WebGL, EcoIndex / RGESN compliant), inspired by the visual clarity of *Well-Kept Secrets*: `Internet` $\rightarrow$ `Gate Proxy (Shield)` $\rightarrow$ `Connected Servers (live RAPL Watts & CVE health)` $\rightarrow$ `Egress Gateway (DNS Sinkhole)`.
+     - Live SSE packet animations (compliant, Ingress-blocked, Egress-sinkholed), clickable server drill-down, and automatic Eco/Pause mode when backgrounded.
 
 ---
 
