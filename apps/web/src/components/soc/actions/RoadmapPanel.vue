@@ -7,98 +7,98 @@
       </div>
       <h2 class="text-base sm:text-lg font-bold text-white tracking-tight">
         {{ isEn
-          ? 'Production Modules (v1.2.0 — All P0/P1 Security Locks Delivered) vs Next Milestones (P2/P3)'
-          : 'Modules en Production (v1.2.0 — Tous les Verrous P0/P1 Livrés) vs Prochains Jalons (P2/P3)' }}
+          ? 'Production Modules (v1.3.1 — P0/P1 & Anti-Artex Delivered) vs Upcoming Milestones (v1.4 & P2/P3)'
+          : 'Modules en Production (v1.3.1 — Verrous P0/P1 & Anti-Artex Livrés) vs Prochains Jalons (v1.4 & P2/P3)' }}
       </h2>
       <p class="text-slate-400 text-xs mt-1">
         {{ isEn
-          ? 'Complete auditability of delivered defense-in-depth capabilities and upcoming enterprise milestones.'
-          : 'Traçabilité technique des verrous de défense en profondeur actifs dans ce dépôt et des jalons planifiés.' }}
+          ? 'Complete auditability of delivered defense-in-depth capabilities and upcoming multi-server & enterprise milestones.'
+          : 'Traçabilité technique des verrous de défense en profondeur actifs dans ce dépôt et des prochains jalons multi-serveurs et entreprise.' }}
       </p>
 
       <div class="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <!-- Colonne 1 : En Production v1.2.0 (Fondations + Verrous P0/P1 Livrés) -->
+        <!-- Colonne 1 : En Production v1.3.1 -->
         <div class="p-4 rounded-lg bg-slate-950/90 border border-slate-800 space-y-3">
           <div class="flex items-center justify-between pb-2.5 border-b border-slate-800">
             <span class="text-emerald-400 font-semibold uppercase tracking-wider flex items-center gap-1.5">
               <AegisIcon name="check" size="xs" />
-              <span>{{ isEn ? 'ACTIVE IN PRODUCTION (v1.2.0 — P0 & P1 DELIVERED)' : 'ACTIF EN PRODUCTION (v1.2.0 — VERROUS P0 & P1 LIVRÉS)' }}</span>
+              <span>{{ isEn ? 'ACTIVE IN PRODUCTION (v1.3.1 — P0, P1 & P1.5)' : 'ACTIF EN PRODUCTION (v1.3.1 — P0, P1 & P1.5)' }}</span>
             </span>
             <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-[10px] text-emerald-300">
-              v1.2.0
+              v1.3.1
             </span>
           </div>
 
           <ul class="space-y-2.5 text-slate-300 leading-relaxed">
             <li>
-              <strong class="text-white">{{ isEn ? 'Lock #1 (P0) — Egress Confinement & DNS-to-IP Allowlist:' : 'Verrou n°1 (P0) — Confinement Réseau Egress & Allowlist DNS-to-IP :' }}</strong>
+              <strong class="text-white">{{ isEn ? 'Locks #1–#4 (P0/P1) — Edge, Egress & Host Hardening:' : 'Verrous n°1–4 (P0/P1) — Durcissement Edge, Egress & Hôte :' }}</strong>
               {{ isEn
-                ? 'Segmented Docker internal network, nftables host enforcement, and direct-IP reverse shell rejection (:5053).'
-                : 'Segmentation réseau Docker interne, règles nftables hôte et rejet des Reverse Shells sur IP directe sans résolution DNS (:5053).' }}
+                ? 'DNS-to-IP allowlist (:5053), 3-pass multi-encoding canonicalization, rate-limiting (429) & Auto-Jail, HTTP 431 caps, and Rust procfs shell-spawn watch.'
+                : 'Allowlist DNS-to-IP (:5053), canonisation multi-encodage 3 passes, Rate-Limiting (429) & Auto-Jail, plafonds HTTP 431 et sonde Rust anti-spawn.' }}
             </li>
             <li>
-              <strong class="text-white">{{ isEn ? 'Lock #2 (P1) — Multi-Encoding Canonicalization:' : 'Verrou n°2 (P1) — Canonisation Multi-Encodage Anti-Évasion :' }}</strong>
+              <strong class="text-white">{{ isEn ? 'Lock #5 (P1) — Continuous Posture, PQC & CERT-FR (Alerts + Advisories):' : 'Verrou n°5 (P1) — Posture Continue, PQC & CERT-FR (Alertes + Avis) :' }}</strong>
               {{ isEn
-                ? '3-pass URL decoding, HTML entities, Hex/Unicode escapes, path normalization, and automatic Base64 payload inspection.'
-                : 'Décodage URL récursif 3 passes, entités HTML, séquences Hex/Unicode, normalisation de chemin et décodage Base64 automatique.' }}
+                ? 'Scheduled passive audits (6h/12h/24h), drift detection, ML-KEM probe, guided Traefik/Nginx/Caddy/PHP snippets, and full ANSSI CERT-FR JSON ingestion.'
+                : 'Audits planifiés (6h/12h/24h), détection de dérive, sonde ML-KEM, snippets Traefik/Nginx/Caddy/PHP et ingestion complète CERT-FR (Alertes + Avis JSON).' }}
             </li>
             <li>
-              <strong class="text-white">{{ isEn ? 'Lock #3 (P1) — Volumetric Rate-Limiting & Auto-Jail:' : 'Verrou n°3 (P1) — Rate-Limiting Volumétrique (HTTP 429) & Auto-Jail :' }}</strong>
+              <strong class="text-white">{{ isEn ? 'Lock #5-Bis (P1.5) — Sovereign "Anti-Artex" Shield:' : 'Verrou n°5-Bis (P1.5) — Bouclier Souverain « Anti-Artex » :' }}</strong>
               {{ isEn
-                ? 'Sliding-window limiter (60 req/10s) and automatic 15-minute IP quarantine after 3 critical offenses.'
-                : 'Limiteur à fenêtre glissante (60 req/10s) et mise en quarantaine automatique de 15 minutes après 3 offenses critiques.' }}
+                ? 'Opaque 403 Stealth Block, Adaptive Tarpit, Canary Honeypot, OAST/LOTC DNS Sinkhole, Anti-BOLA/IDOR, and BFF cryptographic session context-binding.'
+                : 'Mode 403 opaque, Tarpit adaptatif, Canary Honeypot, Sinkhole DNS OAST/LOTC, bouclier API BOLA/IDOR et scellement cryptographique de session BFF.' }}
             </li>
             <li>
-              <strong class="text-white">{{ isEn ? 'Lock #4 (P1) — HTTP Protocol Hardening & Anti-Spawn Shell:' : 'Verrou n°4 (P1) — Durcissement Protocole HTTP (431) & Anti-Spawn Shell :' }}</strong>
+              <strong class="text-white">{{ isEn ? 'v1.3.1 (P1.6) — Control Plane Lockdown & Anti-Spoofing:' : 'v1.3.1 (P1.6) — Verrouillage Control Plane & Anti-Spoofing :' }}</strong>
               {{ isEn
-                ? '8 KB header enforcement (HTTP 431), RFC multipart boundary validation, and Rust procfs web-worker shell spawn monitor.'
-                : 'Plafond 8 Ko des en-têtes (HTTP 431), validation RFC multipart et surveillance Rust procfs des processus shells enfants.' }}
-            </li>
-            <li>
-              <strong class="text-white">{{ isEn ? 'Lock #5 (P1) — Continuous Posture Audits & Guided Remediation:' : 'Verrou n°5 (P1) — Audits de Posture Continus & Remédiation Guidée :' }}</strong>
-              {{ isEn
-                ? 'Scheduled passive audits (6h/12h/24h), posture drift detection, and ready-to-deploy Traefik/Nginx/Caddy/PHP hardening snippets.'
-                : 'Planification périodique (6h/12h/24h), détection de dérive de score et extraits de configuration Traefik/Nginx/Caddy/PHP.' }}
+                ? 'Internal token auth on mutating routes, trusted-proxy X-Forwarded-For resolution, strict OIDC PKCE validation, and ephemeral 256-bit session secrets.'
+                : 'Authentification interne sur les routes mutatrices, résolution IP anti-spoofing, validation PKCE OIDC stricte et clés de session éphémères 256 bits.' }}
             </li>
           </ul>
         </div>
 
-        <!-- Colonne 2 : Prochains Jalons P2 / P3 -->
+        <!-- Colonne 2 : En cours v1.4 & Prochains Jalons P2 / P3 -->
         <div class="p-4 rounded-lg bg-slate-950/90 border border-slate-800 space-y-3">
           <div class="flex items-center justify-between pb-2.5 border-b border-slate-800">
             <span class="text-slate-200 font-semibold uppercase tracking-wider flex items-center gap-1.5">
               <AegisIcon name="layers" size="xs" class="text-emerald-400" />
-              <span>{{ isEn ? 'UPCOMING MILESTONES (P2 & P3 ENTERPRISE ROADMAP)' : 'PROCHAINS JALONS (ROADMAP ENTREPRISE P2 & P3)' }}</span>
+              <span>{{ isEn ? 'IN PROGRESS (v1.4) & ENTERPRISE ROADMAP (P2/P3)' : 'EN COURS (v1.4) & PROCHAINS JALONS (P2/P3)' }}</span>
             </span>
-            <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 font-mono text-[10px] text-slate-300">
-              P2 · P3
+            <span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 font-mono text-[10px] text-amber-300">
+              v1.4 · P2 · P3
             </span>
           </div>
 
           <ul class="space-y-2.5 text-slate-300 leading-relaxed">
             <li>
-              <strong class="text-white">{{ isEn ? 'P2 — Automated CTI Feed Sync (50,000+ C2 Domains):' : 'P2 — Synchronisation Automatisée des Flux CTI (50 000+ Domaines C2) :' }}</strong>
+              <strong class="text-white">{{ isEn ? 'v1.4 (In Progress) — Multi-Server Cockpit & Process Power Attribution:' : 'v1.4 (En cours) — Cockpit Multi-Serveurs & Conso par Processus :' }}</strong>
               {{ isEn
-                ? 'Hourly in-memory O(1) synchronization with Abuse.ch ThreatFox, URLhaus, and CrowdSec CTI feeds.'
-                : 'Synchronisation horaire en mémoire O(1) des listes Abuse.ch ThreatFox, URLhaus et CrowdSec CTI.' }}
+                ? 'Global fleet ↔ per-server view with real Rust /proc & cgroup RAPL Watts/gCO₂ attribution for every running process and container.'
+                : 'Vision globale ↔ par serveur avec attribution RAPL réelle (Watts/gCO₂/RAM/CPU) par processus et conteneur via telemetry-agent Rust.' }}
             </li>
             <li>
-              <strong class="text-white">{{ isEn ? 'P2 — Webhook Alerting & SIEM Syslog Export:' : 'P2 — Alerting Temps Réel Webhooks & Export SIEM (CEF/Syslog) :' }}</strong>
+              <strong class="text-white">{{ isEn ? 'v1.4 (In Progress) — Continuous Per-Server Diagnostics & Updates:' : 'v1.4 (En cours) — Diagnostic Continu & Mises à Jour par Serveur :' }}</strong>
               {{ isEn
-                ? 'Instant incident notifications to Slack, Microsoft Teams, Mattermost, PagerDuty, and Wazuh/QRadar.'
-                : 'Notifications instantanées sur incident critique vers Slack, Microsoft Teams, Mattermost et SIEM Wazuh/QRadar.' }}
+                ? 'Always-up-to-date server posture correlating exposed domains, lightweight software inventory, and live CERT-FR advisories.'
+                : 'Posture toujours à jour par serveur corrélant domaines exposés, inventaire logiciel léger et avis CERT-FR en direct.' }}
             </li>
             <li>
-              <strong class="text-white">{{ isEn ? 'P2 — Multi-Tenant OIDC / Keycloak SSO & RBAC:' : 'P2 — Authentification Multi-Tenant OIDC / Keycloak & RBAC :' }}</strong>
+              <strong class="text-white">{{ isEn ? 'v1.4 (In Progress) — Frugal Live Isometric Network Topology:' : 'v1.4 (En cours) — Topologie Réseau Isométrique Temps Réel :' }}</strong>
               {{ isEn
-                ? 'Centralized SSO authentication with Read-Only, SOC Analyst, and Admin role separation.'
-                : 'Délégation SSO centralisée avec séparation des rôles Lecture Seule, Analyste SOC et Administrateur.' }}
+                ? 'Zero-WebGL interactive SVG isometric map (Internet → Gate Proxy → Servers → Egress Sinkhole) animated by live SSE events with server drill-down.'
+                : 'Carte SVG isométrique interactive sobre (Internet → Gate Proxy → Serveurs → Egress Sinkhole) animée en direct par SSE avec drill-down serveur.' }}
             </li>
             <li>
-              <strong class="text-white">{{ isEn ? 'P3 — OpenSCAP Host Hardening & Kubernetes Helm Chart:' : 'P3 — Connecteur OpenSCAP CIS/ANSSI & Helm Chart Kubernetes :' }}</strong>
+              <strong class="text-white">{{ isEn ? 'P2 — Coraza WAF (OWASP CRS v4), Go Edge, eBPF/XDP & PQC mTLS:' : 'P2 — Coraza WAF (OWASP CRS v4), Edge Go, eBPF/XDP & mTLS PQC :' }}</strong>
               {{ isEn
-                ? 'Automated Linux host sysctl/SSH compliance checks and Kubernetes DaemonSet/Sidecar deployment.'
-                : 'Vérification automatisée de conformité SSH/Sysctl du serveur hôte Linux et déploiement Kubernetes.' }}
+                ? 'Native Go consolidation, real-time kernel SIGKILL/XDP_DROP, and hybrid X25519MLKEM768 mTLS telemetry.'
+                : 'Consolidation native Go, confinement noyau temps réel SIGKILL/XDP_DROP et télémétrie mTLS hybride X25519MLKEM768.' }}
+            </li>
+            <li>
+              <strong class="text-white">{{ isEn ? 'P3 — "Two-Door" AI Governance, Zero-Trust MCP & AI Act Ledger:' : 'P3 — Gouvernance IA « Two-Door », MCP Zero-Trust & Registre AI Act :' }}</strong>
+              {{ isEn
+                ? 'Zero-Secret Placeholder DLP, per-identity MCP tool filtering, and Ed25519 + ML-DSA-65 signed audit trail.'
+                : 'DLP Zero-Secret Placeholder, filtrage d’outils MCP par identité et registre immuable signé Ed25519 + ML-DSA-65.' }}
             </li>
           </ul>
         </div>

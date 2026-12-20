@@ -25,6 +25,8 @@ Chaque chantier est suivi strictement par **statut d'implémentation (`✅ Livr�
 | **P0/P1** | **n°5 Audit Passif Continu, PQC (`ML-KEM`), CERT-FR & Remédiation** | **✅ Livré (v1.2)** | **P1 (Haute)** | `apps/backend/internal/scanner/`, `service/audit_service.go`, `web` | Audits périodiques planifiés (`6h`/`12h`/`24h`), détection de dérive, snippets guidés Traefik/Nginx/Caddy/PHP, sonde PQC `X25519MLKEM768` & scoring pondéré CVSS |
 | **Durcissement** | **v1.2.1/v1.2.2 Failover TimescaleDB, Filtre Spawn Worker & UI Précision Souveraine** | **✅ Livré (v1.2.2)** | **P1 (Haute)** | `apps/backend/internal/database/`, `telemetry-agent`, `web`, `aegis-cloud` | Lien Docker `/etc/hosts` & failover `lastGoodIP` (zéro 500), filtre spawn workers légitimes, clamp CPU `[0, 100]%`, résilience micro-SLM Ollama & refonte UI/UX anti-vibe |
 | **v1.3 (P1.5)** | **n°5-Bis Bouclier « Anti-Artex » (Défense Contre le Pentest IA Autonome)** | **✅ Livré (v1.3)** | **P1.5 (Haute)** | `gate-proxy`, `egress-gateway` | Mode `403` opaque, Tarpit & Canary Honeypot anti-LLM, Sinkhole OAST/LOTC (`interact.sh`), bouclier API BOLA/IDOR/Swagger, détection faux UA & Context-Binding BFF |
+| **v1.3.1 (P1.6)** | **Durcissement Sécurité P0, Arène CTF & Synchro CERT-FR Avis+Alertes** | **✅ Livré (v1.3.1+)** | **P0 (Critique)** | `gate-proxy`, `backend` | Verrouillage Control Plane, anti-spoofing IP, OIDC PKCE strict, et ingestion double flux CERT-FR (`alerte/feed` + `avis/feed` + JSON ANSSI) |
+| **v1.4 (P1.7)** | **Cockpit Multi-Serveurs, Conso Processus, Diagnostic Continu & Topologie Isométrique** | **🚧 En cours** | **P1.7 (Haute)** | `telemetry-agent`, `backend`, `web` | Vision globale ↔ par serveur, attribution RAPL réelle par processus/conteneur, santé & mises à jour en direct par serveur, carte réseau isométrique SVG live |
 | **P2** | **n°6 Filtre Réseau `eBPF / XDP` L3/L4, Kill-Switch `SIGKILL` & Veille Kernel** | **⏳ En conception** | **P2 (Moyenne)** | `apps/telemetry-agent/src/` | Rejet carte réseau `XDP_DROP` (`< 0,005 ms`) contre SYN forgés, `SIGKILL < 10 ms` actif sur spawn shell illégitime + veille version `uname -r` |
 | **P2** | **n°7 Filtrage DNS Entreprise & Shadow IT (DoH/DoT)** | **⏳ À planifier** | **P2 (Moyenne)** | `apps/egress-gateway/src/` | Résolveur central DHCP/`:5053` + DoH/DoT nomade encadrant les outils RAT (TeamViewer, AnyDesk, RustDesk) en Prod/DMZ |
 | **P2** | **n°8 Agent Posture Endpoint Rust (`< 10 Mo`) & `mTLS` PQC** | **⏳ En conception** | **P2 (Moyenne)** | Nouveau `aegis-node-agent` (Rust) + `web` | Inventaire CVE local & hygiène poste multi-OS via **canal `mTLS` hybride post-quantique (`X25519MLKEM768`)** + accès conditionnel |
@@ -142,6 +144,25 @@ Avant les prochains verrous P2/P3, les briques suivantes sont **opérationnelles
   3. **Durcissement BFF OIDC & Secrets Cryptographiques** : désactivation par défaut de l'auto-login admin (réservé à `AEGIS_ALLOW_DEMO_AUTH=true` hors mode CTF), validation stricte du `state` PKCE et échange réel auprès du `tokenEndpoint`, et génération d'une clé aléatoire éphémère 256-bit si `BFF_SESSION_SECRET` est absent ou par défaut.
   4. **Élargissement de la Surface WAF L7 & Anti-Auto-DoS** : inspection des en-têtes HTTP (`Referer`, `User-Agent`, `X-Forwarded-Host`, `Cookie` hors session), blocage du bypass `/api/*.css`, durcissement des règles XSS/RCE/SSRF, bornage des buffers M2M/contrôle, et plafond de connexions Tarpit simultanées (`MAX_CONCURRENT_TARPIT = 50`) adapté aux VM `e2-micro`.
   5. **Durcissement des défauts CTF** : activation par défaut de `AEGIS_STEALTH_BLOCK=true` et `AEGIS_ALLOW_DEMO_AUTH=false` dans [`docker-compose.ctf.yml`](docker-compose.ctf.yml).
+
+---
+
+## 🖥️ Phase P1.7 (v1.4) — Cockpit Multi-Serveurs, Observabilité Processus & Topologie Isométrique (🚧 En cours)
+
+- **Statut :** 🚧 En cours (`v1.4`)
+- **Priorité :** Haute (**P1.7** — Ergonomie SOC multi-nœuds, transparence GreenOps fine & supervision continue par serveur)
+- **Plan d'action technique (4 Briques ordonnées) :**
+  1. **Ingestion CERT-FR Complète — Alertes + Avis ANSSI (`certfr_sync.go`)** :
+     - Double synchronisation RSS officielle sur `https://www.cert.cyber.gouv.fr/alerte/feed/` (`CERTFR-YYYY-ALE-XXX`) **et** `https://www.cert.cyber.gouv.fr/avis/feed/` (`CERTFR-YYYY-AVI-XXXX`), avec enrichissement direct via l'API JSON publique de l'ANSSI (`/avis/<ref>/json/`) pour extraire les vrais identifiants `CVE-YYYY-XXXX`, scores CVSS, systèmes affectés (ex. Keycloak, Traefik, PHP, Node.js, PostgreSQL, Linux) et correctifs éditeurs.
+  2. **Vision « Parc Global ↔ Par Serveur » & Attribution Énergétique par Processus/Conteneur (`telemetry-agent`, `backend`, `web`)** :
+     - Sélecteur de serveur persistant pilotant l'ensemble des vues du Cockpit (vue agrégée multi-serveurs + drill-down complet par serveur).
+     - Collecte réelle côté `telemetry-agent` Rust (`/proc/[pid]/stat`, `/proc/[pid]/cmdline`, cgroups Docker) de l'ensemble des processus et conteneurs actifs avec ventilation exacte de la puissance RAPL (Watts / Joules / gCO₂ / RAM / CPU %) en remplacement de l'estimation statique par workload.
+  3. **Diagnostic Continu & État des Mises à Jour en Direct par Serveur (`telemetry-agent`, `audit_service.go`, `AuditPanel.vue`)** :
+     - Association automatique de chaque serveur enrôlé à ses domaines exposés et à un inventaire logiciel léger (noyau `uname -r`, services, images Docker).
+     - Corrélation continue avec le catalogue CERT-FR (Alertes + Avis) et les audits passifs planifiés afin d'afficher en permanence pour chaque serveur connecté la liste exacte des composants à mettre à jour et leur criticité.
+  4. **Topologie Réseau Isométrique Temps Réel (`apps/web/src/components/soc/`)** :
+     - Vue topologique interactive en **SVG isométrique sobre** (zéro WebGL, conforme EcoIndex / RGESN), inspirée de la lisibilité visuelle de *Well-Kept Secrets* : représentation `Internet` $\rightarrow$ `Gate Proxy (Bouclier)` $\rightarrow$ `Serveurs connectés (Watts RAPL & santé CVE)` $\rightarrow$ `Egress Gateway (Sinkhole DNS)`.
+     - Flux de paquets animés en direct via SSE (légitimes, bloqués Ingress, interceptés Egress), clic sur un serveur pour ouvrir sa fiche détaillée, et mode Eco/Pause automatique en arrière-plan.
 
 ---
 

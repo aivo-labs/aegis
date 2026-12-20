@@ -20,6 +20,20 @@ Le format suit le standard [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 ---
 
+## [1.3.1-beta] — 2026-12-20 (Tag `v1.3.1-beta` sur `main`)
+
+### Ajouté (Added)
+- **Synchronisation CERT-FR Complète — Alertes + Avis ANSSI & Enrichissement JSON (`apps/backend/internal/service/certfr_sync.go`)** :
+  - Double ingestion RSS officielle couvrant désormais `https://www.cert.cyber.gouv.fr/alerte/feed/` (`CERTFR-YYYY-ALE-XXX`) **et** `https://www.cert.cyber.gouv.fr/avis/feed/` (`CERTFR-YYYY-AVI-XXXX`).
+  - Enrichissement concurrent borné via l'API JSON publique de l'ANSSI (`/avis/<ref>/json/`) pour extraire les vrais identifiants `CVE-YYYY-XXXX` (ex. `CVE-2026-127227` / `CERTFR-2026-AVI-1744` Keycloak, CVSS `9.8`), les produits et les versions affectées, avec idempotence garantie.
+- **Roadmap Phase P1.7 (`v1.4`) — Cockpit Multi-Serveurs, Conso Processus, Diagnostic Continu & Topologie Isométrique** :
+  - Mise à jour de `ROADMAP.fr.md`, `ROADMAP.md` et de l'onglet Roadmap dans le Cockpit (`RoadmapPanel.vue`).
+
+### Corrigé (Fixed)
+- **Durcissement Sécurité P0 & Arène CTF (`v1.3.1`)** : Verrouillage du Control Plane (`X-Aegis-Internal-Token`), résolution IP `X-Forwarded-For` anti-spoofing, validation OIDC PKCE stricte, élargissement de l'inspection WAF L7 et décodage `+` (`form-urlencoded`) dans le canoniseur WAF.
+
+---
+
 ## [1.3.0-beta] — 2026-11-21 (Tag `v1.3.0-beta` sur `main`)
 
 ### Ajouté (Added)
