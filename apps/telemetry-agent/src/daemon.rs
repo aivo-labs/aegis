@@ -1,4 +1,5 @@
 use crate::collector::composite::CompositePowerSensor;
+use crate::collector::processes::ProcessPowerCollector;
 use crate::collector::{CpuCollector, SensorContext};
 use crate::config::AgentConfig;
 use crate::domain::EnergyPayload;
@@ -12,6 +13,7 @@ pub struct TelemetryDaemon {
     pub cpu_collector: Box<dyn CpuCollector>,
     pub sensor: CompositePowerSensor,
     pub publisher: Box<dyn TelemetryPublisher>,
+    pub process_collector: ProcessPowerCollector,
 }
 
 impl TelemetryDaemon {
@@ -26,6 +28,7 @@ impl TelemetryDaemon {
             cpu_collector,
             sensor,
             publisher,
+            process_collector: ProcessPowerCollector::default(),
         }
     }
 
@@ -55,21 +58,29 @@ impl TelemetryDaemon {
             );
         }
 
+        // Phase v1.4 : Collecte réelle des processus actifs et ventilation RAPL par processus/conteneur
+        let (processes, memory_used_mb) =
+            self.process_collector
+                .collect(&["/host/proc", "/proc"], power_watts, cpu_usage);
+
         let payload = EnergyPayload::new(
             &self.config.tenant_id,
             &self.config.server_id,
             power_watts,
             cpu_usage,
             elapsed_secs,
-        );
+        )
+        .with_processes(processes, memory_used_mb);
 
         match self.publisher.publish(&payload).await {
             Ok(()) => {
                 println!(
-                    "✅ [Ingest OK] Total: {:.2}W ({}) | CPU: {:.1}% | Delta Joules: {:.2}J | ShellSpawns: {}",
+                    "✅ [Ingest OK] Total: {:.2}W ({}) | CPU: {:.1}% | RAM: {}Mo | Procs: {} | Delta Joules: {:.2}J | ShellSpawns: {}",
                     payload.power_watts,
                     engine_source,
                     payload.cpu_usage_percent,
+                    payload.memory_used_mb,
+                    payload.processes.len(),
                     payload.energy_joules_delta,
                     shell_spawns.len()
                 );

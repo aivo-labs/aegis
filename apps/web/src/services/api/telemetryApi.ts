@@ -50,6 +50,26 @@ export interface WorkloadEnergy {
   share_pct: number;
   watts: number;
   cpu_load_pct: number;
+  memory_mb?: number;
+  process_count?: number;
+  req_count?: number;
+  kwh: number;
+  carbon_gco2: number;
+  water_liters: number;
+}
+
+export interface ProcessEnergy {
+  pid: number;
+  name: string;
+  cmdline: string;
+  namespace: string;
+  service: string;
+  node_id: string;
+  hostname: string;
+  cpu_pct: number;
+  memory_mb: number;
+  watts: number;
+  share_pct: number;
   kwh: number;
   carbon_gco2: number;
   water_liters: number;
@@ -66,6 +86,9 @@ export interface NodeEnergy {
   avg_watts: number;
   kwh: number;
   carbon_kg: number;
+  memory_used_mb?: number;
+  process_count?: number;
+  latest_processes_at?: string;
   share_pct: number;
 }
 
@@ -77,11 +100,13 @@ export interface EnergyTelemetryResponse {
     to: string;
   };
   is_simulated_history: boolean;
+  telemetry_mode?: 'live_processes' | 'estimated_workloads';
   sample_count: number;
   summary: EnergySummary;
   timeseries: EnergyTimePoint[];
   nodes: NodeEnergy[];
   workloads: WorkloadEnergy[];
+  processes?: ProcessEnergy[];
   available_ranges: string[];
   available_months: string[];
   available_namespaces: string[];

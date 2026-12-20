@@ -20,6 +20,19 @@ Le format suit le standard [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 ---
 
+## [1.4.0-beta.1] — 2026-12-20 (Tag `v1.4.0-beta.1` sur `main`)
+
+### Ajouté (Added)
+- **Phase P1.7 (`v1.4`) Brique 2 — Vision « Parc Global ↔ Par Serveur » & Attribution Énergétique par Processus/Conteneur** :
+  - **Collecteur Rust `/proc` & cgroups (`apps/telemetry-agent/src/collector/processes.rs`)** : mesure en continu des deltas de ticks CPU, de la RAM RSS (`statm`) et des namespaces/conteneurs (`docker`, `kube-system`, `aegis-system`, `systemd`, `host-system`) de tous les processus actifs, avec ventilation exacte de la puissance RAPL matérielle (**70 % CPU + 30 % RAM**).
+  - **Persistance & API par Serveur (`apps/backend`)** : stockage atomique du snapshot de processus (`latest_processes`, `memory_used_mb`) sur `infrastructure_nodes`, exposition de `processes` et `telemetry_mode` dans `/api/v1/dashboard/energy/telemetry`, et recalcul dynamique des workloads par serveur sélectionné.
+  - **Explorateur de Processus & Drill-Down Serveur (`TelemetryPanel.vue`)** : cartes serveurs cliquables dans *Nœuds du Cluster*, bandeau *Vue Serveur Détaillée* avec retour vue globale, et double onglet `Workloads` / `Processus Live` (recherche instantanée et tri par Watts, CPU %, RAM ou CO₂).
+
+### Corrigé (Fixed)
+- **Driver PostgreSQL Go (`apps/backend/internal/database/pgwire.go`)** : drainage systématique du paquet `ReadyForQuery` (`'Z'`) après une `ErrorResponse` (`'E'`), garantissant l'absence de désynchronisation de protocole sur la connexion TCP.
+
+---
+
 ## [1.3.1-beta] — 2026-12-20 (Tag `v1.3.1-beta` sur `main`)
 
 ### Ajouté (Added)

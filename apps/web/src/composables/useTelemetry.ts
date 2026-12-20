@@ -5,6 +5,7 @@ import {
   type EnergySummary,
   type EnergyTimePoint,
   type WorkloadEnergy,
+  type ProcessEnergy,
   type NodeEnergy,
   type EnergyQueryParams,
 } from '../services/api/telemetryApi';
@@ -24,6 +25,7 @@ export function useTelemetry(options?: { isDemo?: boolean }) {
   // Loading & Simulation state
   const isLoading = ref(false);
   const isSimulatedHistory = ref(false);
+  const telemetryMode = ref<'live_processes' | 'estimated_workloads'>('estimated_workloads');
 
   // Summary Metrics (starts clean, populated on fetch)
   const summary = ref<EnergySummary>({
@@ -53,6 +55,7 @@ export function useTelemetry(options?: { isDemo?: boolean }) {
 
   const timeseries = ref<EnergyTimePoint[]>([]);
   const workloads = ref<WorkloadEnergy[]>([]);
+  const processes = ref<ProcessEnergy[]>([]);
   const nodes = ref<NodeEnergy[]>([]);
   const availableMonths = ref<string[]>(['2026-11', '2026-10', '2026-09', '2026-08', '2026-07']);
   const availableNamespaces = ref<string[]>(['all', 'dokploy', 'aegis-system', 'kube-system']);
@@ -324,6 +327,8 @@ export function useTelemetry(options?: { isDemo?: boolean }) {
         if (res.data.summary) summary.value = res.data.summary;
         timeseries.value = res.data.timeseries || [];
         workloads.value = res.data.workloads || [];
+        processes.value = res.data.processes || [];
+        telemetryMode.value = res.data.telemetry_mode || (processes.value.length > 0 ? 'live_processes' : 'estimated_workloads');
 
         // Deduplicate nodes by unique identifier/hostname to prevent multiple duplicate rows
         if (res.data.nodes && Array.isArray(res.data.nodes)) {
@@ -378,9 +383,11 @@ export function useTelemetry(options?: { isDemo?: boolean }) {
     activeMetric,
     isLoading,
     isSimulatedHistory,
+    telemetryMode,
     summary,
     timeseries,
     workloads,
+    processes,
     nodes,
     availableMonths,
     availableNamespaces,
