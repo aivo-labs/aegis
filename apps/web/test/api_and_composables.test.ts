@@ -53,16 +53,16 @@ test('useTelemetry dynamicSvgPath computes correct polyline', () => {
   // Initial zero watts
   assert.equal(dynamicSvgPath.value, 'M 40,140 L 480,140');
 
-  // Value set
+  // Value set (maxYWatts = 15 -> 150 - (10/15)*128 = 65)
   instantWatts.value = 10;
-  assert.equal(dynamicSvgPath.value, 'M 40,90 L 480,90');
+  assert.equal(dynamicSvgPath.value, 'M 40,65 L 480,65');
 
-  // History path
+  // History path (maxYWatts = 15 -> 5W = 107, 15W = 22)
   powerHistory.value = [
     { time: '10:00', watts: 5 },
     { time: '10:01', watts: 15 },
   ];
-  assert.equal(dynamicSvgPath.value, 'M 40,120 L 480,60');
+  assert.equal(dynamicSvgPath.value, 'M 40,107 L 480,22');
 
   // CPU Load path
   timeseries.value = [
