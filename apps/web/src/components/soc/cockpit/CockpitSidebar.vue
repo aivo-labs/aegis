@@ -17,7 +17,7 @@
           <div v-if="isSidebarExpanded" class="flex flex-col min-w-0">
             <div class="flex items-center gap-1.5">
               <span class="text-sm font-bold text-white tracking-tight leading-none truncate">Aegis</span>
-              <span class="text-[9px] font-mono text-slate-400 px-1 py-0.2 rounded bg-slate-900 border border-slate-800">v1.2</span>
+              <span class="text-[9px] font-mono text-slate-400 px-1 py-0.2 rounded bg-slate-900 border border-slate-800">v1.4</span>
             </div>
             <span class="text-[10px] text-slate-400 font-mono tracking-wider uppercase mt-1 truncate">
               {{ t.cockpit.sidebar.title }}
@@ -106,7 +106,7 @@ import AegisLogo from '../AegisLogo.vue';
 import AegisIcon from '../AegisIcon.vue';
 import { useI18n } from '../../../composables/useI18n';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const props = defineProps<{
   isSidebarExpanded: boolean;
@@ -126,6 +126,14 @@ const navItems = computed(() => [
     icon: 'overview',
     label: t.value.cockpit.sidebar.overview,
     desc: t.value.cockpit.sidebar.overviewDesc
+  },
+  {
+    id: 'topology',
+    icon: 'layers',
+    label: locale.value === 'en' ? 'Topology' : 'Topologie',
+    desc: locale.value === 'en'
+      ? 'Live isometric network topology & server drill-down'
+      : 'Topologie réseau isométrique temps réel & drill-down serveur'
   },
   {
     id: 'audit',

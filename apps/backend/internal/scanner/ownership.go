@@ -39,7 +39,7 @@ func isLocalSandboxDomain(domainName string) bool {
 }
 
 // CreateOwnershipVerification génère un jeton DNS TXT unique pour prouver la propriété du domaine.
-func CreateOwnershipVerification(db *database.PgClient, rawDomain, email, company string) (map[string]any, error) {
+func CreateOwnershipVerification(db database.Store, rawDomain, email, company string) (map[string]any, error) {
 	domainName := NormalizeDomain(rawDomain)
 	if domainName == "" || email == "" {
 		return nil, fmt.Errorf("domaine et adresse email professionnelle requis")
@@ -152,7 +152,7 @@ func checkWellKnownFile(domainName, expectedToken string) bool {
 
 // VerifyDomainAndRunDeepAudit vérifie strictement l'enregistrement DNS TXT (ou /.well-known/aegis-verify.txt)
 // et enregistre le mandat légal signé avant de lancer les sondes Niveau 2.
-func VerifyDomainAndRunDeepAudit(db *database.PgClient, rawDomain, email string, contractAccepted bool, signerIP, userAgent string) (map[string]any, error) {
+func VerifyDomainAndRunDeepAudit(db database.Store, rawDomain, email string, contractAccepted bool, signerIP, userAgent string) (map[string]any, error) {
 	domainName := NormalizeDomain(rawDomain)
 	if domainName == "" {
 		return nil, fmt.Errorf("nom de domaine requis pour la vérification")

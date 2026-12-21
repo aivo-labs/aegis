@@ -35,6 +35,14 @@
             <AegisTriageKanban />
           </div>
 
+          <!-- VUE A-BIS : TOPOLOGIE RÉSEAU ISOMÉTRIQUE TEMPS RÉEL (SI activeNav === 'topology') -->
+          <div v-else-if="activeNav === 'topology'" class="flex-1 flex flex-col min-w-0 h-full overflow-y-auto">
+            <AegisIsometricTopology
+              :protectionEnabled="protectionEnabled"
+              @switch-nav="switchNav"
+            />
+          </div>
+
           <!-- VUE B : ACTION CENTER DÉDIÉ (DIAGNOSTIC, FLUX, TÉLÉMÉTRIE, CVE, CONTRÔLES, ROADMAP) -->
           <AegisActionCenter 
             v-else-if="['audit', 'streams', 'telemetry', 'cve', 'controls', 'roadmap', 'security', 'green', 'compliance'].includes(activeNav)"
@@ -134,6 +142,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue';
 import AegisLogo from './AegisLogo.vue';
 import AegisActionCenter from './AegisActionCenter.vue';
 import AegisTriageKanban from './AegisTriageKanban.vue';
+import AegisIsometricTopology from './AegisIsometricTopology.vue';
 import AegisNodeEnrollModal from './AegisNodeEnrollModal.vue';
 import CockpitSidebar from './cockpit/CockpitSidebar.vue';
 import CockpitHeader from './cockpit/CockpitHeader.vue';
@@ -251,6 +260,7 @@ function getPathForNav(view: string): string {
   const prefix = '/app';
   if (view === 'dashboard') return '/app/';
   if (view === 'triage') return `${prefix}/triage`;
+  if (view === 'topology') return `${prefix}/topology`;
   if (view === 'streams' || view === 'security') return `${prefix}/actions/security`;
   if (view === 'telemetry' || view === 'green') return `${prefix}/actions/green`;
   if (view === 'controls' || view === 'compliance') return `${prefix}/actions/compliance`;
@@ -390,6 +400,8 @@ onMounted(async () => {
     const pathname = window.location.pathname.replace(/\/$/, '');
     if (pathname.endsWith('/triage')) {
       activeNav.value = 'triage';
+    } else if (pathname.endsWith('/topology')) {
+      activeNav.value = 'topology';
     } else if (pathname.endsWith('/actions/security')) {
       activeNav.value = 'streams';
     } else if (pathname.endsWith('/actions/green')) {
@@ -414,6 +426,7 @@ onMounted(async () => {
       } else {
         const curPath = window.location.pathname.replace(/\/$/, '');
         if (curPath.endsWith('/triage')) activeNav.value = 'triage';
+        else if (curPath.endsWith('/topology')) activeNav.value = 'topology';
         else if (curPath.endsWith('/actions/security')) activeNav.value = 'streams';
         else if (curPath.endsWith('/actions/green')) activeNav.value = 'telemetry';
         else if (curPath.endsWith('/actions/compliance')) activeNav.value = 'controls';

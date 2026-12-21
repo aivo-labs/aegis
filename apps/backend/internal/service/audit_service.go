@@ -24,16 +24,23 @@ type AuditScheduleConfig struct {
 }
 
 type AuditService struct {
-	db       *database.PgClient
-	mu       sync.RWMutex
-	schedule AuditScheduleConfig
-	lastScan *domain.PassiveAuditResult
+	db              database.Store
+	cveService      *CveService
+	defaultTenantID string
+	mu              sync.RWMutex
+	schedule        AuditScheduleConfig
+	lastScan        *domain.PassiveAuditResult
 }
 
-func NewAuditService(db *database.PgClient) *AuditService {
+func NewAuditService(db database.Store, defaultTenantID ...string) *AuditService {
 	now := time.Now().UTC()
+	tenantID := "00000000-0000-0000-0000-000000000001"
+	if len(defaultTenantID) > 0 && strings.TrimSpace(defaultTenantID[0]) != "" {
+		tenantID = strings.TrimSpace(defaultTenantID[0])
+	}
 	svc := &AuditService{
-		db: db,
+		db:              db,
+		defaultTenantID: tenantID,
 		schedule: AuditScheduleConfig{
 			Enabled:       true,
 			TargetDomain:  "aegis.aivo.fr",
@@ -76,8 +83,9 @@ func (s *AuditService) RunScan(rawDomain string) domain.PassiveAuditResult {
 			INSERT INTO security_audit_logs (
 				tenant_id, client_ip, user_agent, http_method, request_uri, decision, http_status_returned, latency_ms, metadata, timestamp
 			) VALUES (
-				'00000000-0000-0000-0000-000000000001', '127.0.0.1', 'Aegis-Posture-Scheduler/1.2', 'AUDIT', %s, 'ALERT', 200, 1.0, %s::jsonb, CURRENT_TIMESTAMP
+				%s, '127.0.0.1', 'Aegis-Posture-Scheduler/1.2', 'AUDIT', %s, 'ALERT', 200, 1.0, %s::jsonb, CURRENT_TIMESTAMP
 			);`,
+			database.QuoteLiteral(s.defaultTenantID),
 			database.QuoteLiteral("/audit/drift/"+res.Domain),
 			database.QuoteLiteral(string(metaJSON)),
 		))

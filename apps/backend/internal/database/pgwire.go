@@ -21,6 +21,13 @@ import (
 	"time"
 )
 
+// Store abstrait l'accès SQL (Dependency Inversion Principle) afin de découpler les services métier de *PgClient.
+type Store interface {
+	Query(sqlQuery string) ([]PgRow, error)
+	QueryRow(sqlQuery string) (PgRow, error)
+	Exec(sqlQuery string) error
+}
+
 // PgConfig contient les paramètres de connexion extraits de DATABASE_URL.
 type PgConfig struct {
 	Host     string

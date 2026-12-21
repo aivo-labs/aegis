@@ -33,11 +33,11 @@ type CveService struct {
 	certFrAvisURL  string
 	httpClient     *http.Client
 	lastSyncReport *CertFrSyncReport
-	db             *database.PgClient
+	db             database.Store
 }
 
-func NewCveService(db ...*database.PgClient) *CveService {
-	var pg *database.PgClient
+func NewCveService(db ...database.Store) *CveService {
+	var pg database.Store
 	if len(db) > 0 {
 		pg = db[0]
 	}

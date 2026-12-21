@@ -37,8 +37,10 @@ func Run() {
 		cfg.DefaultMaxPayloadBytes,
 	)
 	telemetrySvc := service.NewTelemetryService(db, protectionSvc, cfg.DefaultTenantID)
-	auditSvc := service.NewAuditService(db)
+	auditSvc := service.NewAuditService(db, cfg.DefaultTenantID)
 	cveSvc := service.NewCveService(db)
+	auditSvc.SetCveService(cveSvc)
+	auditSvc.StartBackgroundScheduler(cfg.DefaultTenantID)
 	dashboardSvc := service.NewDashboardService(db, protectionSvc, cfg.DefaultTenantID)
 
 	// Initialisation des contrôleurs HTTP

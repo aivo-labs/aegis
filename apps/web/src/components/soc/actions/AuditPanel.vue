@@ -1,5 +1,8 @@
 <template>
   <div class="space-y-5">
+    <!-- Phase v1.4 Brique 3 : Santé & Mises à Jour en Direct par Serveur -->
+    <ServerPostureBoard @inspect-domain="handleInspectDomain" />
+
     <!-- Barre de lancement du Scan Passif & Planificateur d'Audit Continu (Verrou n°5 P1) -->
     <div class="p-5 rounded-lg bg-slate-900/75 border border-slate-800/90 space-y-4">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -477,6 +480,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import AegisIcon from '../AegisIcon.vue';
+import ServerPostureBoard from './ServerPostureBoard.vue';
 import { usePassiveScanner } from '../../../composables/usePassiveScanner';
 import { useI18n } from '../../../composables/useI18n';
 
@@ -583,6 +587,11 @@ function copyRemediationSnippet() {
   setTimeout(() => {
     copiedSnippet.value = false;
   }, 2000);
+}
+
+async function handleInspectDomain(dom: string) {
+  scanDomain.value = dom;
+  await scanner.fetchLatestAudit(dom);
 }
 
 async function handleScan() {
