@@ -63,6 +63,12 @@ impl TelemetryDaemon {
             self.process_collector
                 .collect(&["/host/proc", "/proc"], power_watts, cpu_usage);
 
+        // Phase v1.4 Brique 3 : Inventaire logiciel léger (noyau, OS, composants critiques actifs)
+        let inventory = crate::collector::inventory::collect_host_inventory(
+            &["/host/proc", "/proc"],
+            &processes,
+        );
+
         let payload = EnergyPayload::new(
             &self.config.tenant_id,
             &self.config.server_id,
@@ -70,7 +76,8 @@ impl TelemetryDaemon {
             cpu_usage,
             elapsed_secs,
         )
-        .with_processes(processes, memory_used_mb);
+        .with_processes(processes, memory_used_mb)
+        .with_inventory(inventory);
 
         match self.publisher.publish(&payload).await {
             Ok(()) => {

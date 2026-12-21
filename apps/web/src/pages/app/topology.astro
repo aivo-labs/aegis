@@ -1,0 +1,14 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import AegisUnifiedCockpit from '../../components/soc/AegisUnifiedCockpit.vue';
+---
+
+<Layout 
+  title="Aegis Topologie Isométrique • Architecture Zero-Trust Temps Réel (aegis.aivo.fr/app/topology)"
+  description="Cartographie réseau isométrique interactive en SVG sobre : Bouclier Ingress WAF, Parc Serveurs RAPL et Sinkhole Egress :5053."
+  isApp={true}
+>
+  <main class="flex-1 flex flex-col w-full h-full">
+    <AegisUnifiedCockpit initialView="topology" client:only="vue" />
+  </main>
+</Layout>

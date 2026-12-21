@@ -129,3 +129,55 @@ func (h *AuditHandler) VerifyOwnership(w http.ResponseWriter, r *http.Request) {
 	}
 	httputil.WriteJSON(w, http.StatusOK, res)
 }
+
+// ServersPosture retourne la posture sécurité et les mises à jour recommandées en direct pour chaque serveur.
+func (h *AuditHandler) ServersPosture(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodOptions {
+		httputil.WriteJSON(w, http.StatusNoContent, nil)
+		return
+	}
+	lang := httputil.ResolveLocale(r, "fr")
+	tenantID := r.URL.Query().Get("tenant_id")
+	servers, err := h.auditService.GetServersPosture(tenantID, lang)
+	if err != nil {
+		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"status":   "success",
+		"servers":  servers,
+		"count":    len(servers),
+		"schedule": h.auditService.GetScheduleConfig(),
+	})
+}
+
+// ServerDomains associe des domaines surveillés à un serveur et déclenche leur audit passif si demandé.
+func (h *AuditHandler) ServerDomains(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodOptions {
+		httputil.WriteJSON(w, http.StatusNoContent, nil)
+		return
+	}
+	body := httputil.ReadJSONBody(r)
+	nodeID := httputil.AsString(body, "node_id", "")
+	scanNow := httputil.AsBool(body, "scan_now", true)
+
+	var domains []string
+	if rawList, ok := body["domains"].([]any); ok {
+		for _, item := range rawList {
+			if s, ok := item.(string); ok {
+				domains = append(domains, s)
+			}
+		}
+	}
+
+	updated, err := h.auditService.UpdateServerDomains(nodeID, domains, scanNow)
+	if err != nil {
+		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"status":            "success",
+		"node_id":           nodeID,
+		"monitored_domains": updated,
+	})
+}

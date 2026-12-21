@@ -26,7 +26,7 @@ Chaque chantier est suivi strictement par **statut d'implémentation (`✅ Livr�
 | **Durcissement** | **v1.2.1/v1.2.2 Failover TimescaleDB, Filtre Spawn Worker & UI Précision Souveraine** | **✅ Livré (v1.2.2)** | **P1 (Haute)** | `apps/backend/internal/database/`, `telemetry-agent`, `web`, `aegis-cloud` | Lien Docker `/etc/hosts` & failover `lastGoodIP` (zéro 500), filtre spawn workers légitimes, clamp CPU `[0, 100]%`, résilience micro-SLM Ollama & refonte UI/UX anti-vibe |
 | **v1.3 (P1.5)** | **n°5-Bis Bouclier « Anti-Artex » (Défense Contre le Pentest IA Autonome)** | **✅ Livré (v1.3)** | **P1.5 (Haute)** | `gate-proxy`, `egress-gateway` | Mode `403` opaque, Tarpit & Canary Honeypot anti-LLM, Sinkhole OAST/LOTC (`interact.sh`), bouclier API BOLA/IDOR/Swagger, détection faux UA & Context-Binding BFF |
 | **v1.3.1 (P1.6)** | **Durcissement Sécurité P0, Arène CTF & Synchro CERT-FR Avis+Alertes** | **✅ Livré (v1.3.1+)** | **P0 (Critique)** | `gate-proxy`, `backend` | Verrouillage Control Plane, anti-spoofing IP, OIDC PKCE strict, et ingestion double flux CERT-FR (`alerte/feed` + `avis/feed` + JSON ANSSI) |
-| **v1.4 (P1.7)** | **Cockpit Multi-Serveurs, Conso Processus, Diagnostic Continu & Topologie Isométrique** | **🚧 En cours** | **P1.7 (Haute)** | `telemetry-agent`, `backend`, `web` | Vision globale ↔ par serveur, attribution RAPL réelle par processus/conteneur, santé & mises à jour en direct par serveur, carte réseau isométrique SVG live |
+| **v1.4 (P1.7)** | **Cockpit Multi-Serveurs, Conso Processus, Diagnostic Continu & Topologie Isométrique** | **✅ Livré (v1.4)** | **P1.7 (Haute)** | `telemetry-agent`, `backend`, `web` | Vision globale ↔ par serveur, attribution RAPL réelle par processus/conteneur, santé & mises à jour en direct par serveur, carte réseau isométrique SVG live |
 | **P2** | **n°6 Filtre Réseau `eBPF / XDP` L3/L4, Kill-Switch `SIGKILL` & Veille Kernel** | **⏳ En conception** | **P2 (Moyenne)** | `apps/telemetry-agent/src/` | Rejet carte réseau `XDP_DROP` (`< 0,005 ms`) contre SYN forgés, `SIGKILL < 10 ms` actif sur spawn shell illégitime + veille version `uname -r` |
 | **P2** | **n°7 Filtrage DNS Entreprise & Shadow IT (DoH/DoT)** | **⏳ À planifier** | **P2 (Moyenne)** | `apps/egress-gateway/src/` | Résolveur central DHCP/`:5053` + DoH/DoT nomade encadrant les outils RAT (TeamViewer, AnyDesk, RustDesk) en Prod/DMZ |
 | **P2** | **n°8 Agent Posture Endpoint Rust (`< 10 Mo`) & `mTLS` PQC** | **⏳ En conception** | **P2 (Moyenne)** | Nouveau `aegis-node-agent` (Rust) + `web` | Inventaire CVE local & hygiène poste multi-OS via **canal `mTLS` hybride post-quantique (`X25519MLKEM768`)** + accès conditionnel |
@@ -147,9 +147,9 @@ Avant les prochains verrous P2/P3, les briques suivantes sont **opérationnelles
 
 ---
 
-## 🖥️ Phase P1.7 (v1.4) — Cockpit Multi-Serveurs, Observabilité Processus & Topologie Isométrique (🚧 En cours)
+## 🖥️ Phase P1.7 (v1.4) — Cockpit Multi-Serveurs, Observabilité Processus & Topologie Isométrique (✅ Livré)
 
-- **Statut :** 🚧 En cours (`v1.4`)
+- **Statut :** ✅ Livré (`v1.4`)
 - **Priorité :** Haute (**P1.7** — Ergonomie SOC multi-nœuds, transparence GreenOps fine & supervision continue par serveur)
 - **Plan d'action technique (4 Briques ordonnées) :**
   1. **Ingestion CERT-FR Complète — Alertes + Avis ANSSI (`certfr_sync.go`)** :

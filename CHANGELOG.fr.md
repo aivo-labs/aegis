@@ -20,6 +20,23 @@ Le format suit le standard [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 ---
 
+## [1.4.0] — 2026-12-21 (Tag `v1.4.0` sur `main`)
+
+### Ajouté (Added)
+- **Diagnostic Continu & État des Mises à Jour en Direct par Serveur** :
+  - **Inventaire logiciel léger (`apps/telemetry-agent/src/collector/inventory.rs`)** : collecte en lecture seule du noyau Linux (`osrelease`), de la distribution OS (`os-release`) et des composants critiques actifs (`Keycloak`, `PostgreSQL`, `Redis`, `Traefik`, `Nginx`, `PHP`, `Node.js`, `Docker`, `OpenSSH`, `Linux Kernel`, etc.).
+  - **Corrélation CERT-FR & Scheduler Arrière-Plan (`apps/backend/internal/service/server_posture.go`)** : croisement en direct des composants de chaque serveur avec les alertes et avis CERT-FR (avec filtrage inter-distributions sur le noyau Linux), rafraîchissement automatique des domaines surveillés (`GET /api/v1/audit/servers-posture`, `POST /api/v1/audit/server-domains`).
+  - **Tableau de Santé du Parc (`ServerPostureBoard.vue`)** : cartes serveurs cliquables dans l'onglet Diagnostic listant les éléments à mettre à jour et permettant de lier des domaines surveillés en un clic.
+- **Topologie Réseau 2D Interactive Temps Réel (`/app/topology`)** :
+  - **Graphe de flux 2D sans dépendance (`AegisIsometricTopology.vue`)** : nœuds draggables (`Internet`, `Gate Proxy`, `Serveurs connectés`, `Egress Sinkhole :5053`), courbes de Bézier cubiques avec suivi analytique exact des paquets SSE, pan/zoom et mode Eco/Pause automatique.
+  - **Sidepanel Universel (`TopologyNodeInspector.vue`)** : panneau latéral glissant au clic sur n'importe quel nœud affichant KPIs, événements récents, top processus RAPL et mises à jour CERT-FR.
+
+### Modifié / Corrigé (Changed / Fixed)
+- **Graphique Télémétrie RAPL (`useTelemetry.ts`, `TelemetryPanel.vue`)** : alignement exact de l'échelle Y de la courbe Puissance sur `maxYWatts` (correction du décalage du point de survol sur 24h / 7j / 30j) et affinage du tracé SVG (`vector-effect="non-scaling-stroke"`).
+- **Modularisation Backend & Cockpit** : découpage de `dashboard_service.go` en modules dédiés (`dashboard_threats.go`, `dashboard_energy.go`, `dashboard_export.go`), introduction de l'interface `database.Store`, centralisation de `auditApi.ts` et extraction de `ProcessExplorerTable.vue`.
+
+---
+
 ## [1.4.0-beta.1] — 2026-12-20 (Tag `v1.4.0-beta.1` sur `main`)
 
 ### Ajouté (Added)
