@@ -163,32 +163,34 @@ export function useTelemetry(options?: { isDemo?: boolean }) {
     return roundFloat(Math.max(1.0, maxVal * 1.15), 2);
   });
 
-  // SVG Paths with 40 -> 480 scale (baseline y=140 / 150)
+  // SVG Paths with 40 -> 480 scale (baseline y=150, aligned with maxYWatts & hover markers)
   const dynamicSvgPath = computed(() => {
     const history = powerHistory.value;
+    const maxW = maxYWatts.value || 20;
     if (history.length >= 2) {
       const stepX = 440 / (history.length - 1);
       const points = history.map((pt, idx) => {
         const x = Math.round(40 + idx * stepX);
         const w = Number(pt.watts) || 0;
-        const y = Math.max(20, Math.min(145, Math.round(150 - (w * 6))));
+        const y = Math.max(20, Math.min(148, Math.round(150 - ((w / maxW) * 128))));
         return `${x},${y}`;
       });
       return `M ${points.join(' L ')}`;
     }
     const w = instantWatts.value || 0;
-    const y = w > 0 ? Math.max(20, Math.min(145, Math.round(150 - (w * 6)))) : 140;
+    const y = w > 0 ? Math.max(20, Math.min(148, Math.round(150 - ((w / maxW) * 128)))) : 140;
     return `M 40,${y} L 480,${y}`;
   });
 
   const dynamicAreaSvgPath = computed(() => {
     const pts = timeseries.value;
     if (pts.length < 2) return '';
+    const maxW = maxYWatts.value || 20;
     const stepX = 440 / (pts.length - 1);
     const points = pts.map((pt, idx) => {
       const x = Math.round(40 + idx * stepX);
       const w = Number(pt.watts) || 0;
-      const y = Math.max(20, Math.min(145, Math.round(150 - (w * 6))));
+      const y = Math.max(20, Math.min(148, Math.round(150 - ((w / maxW) * 128))));
       return `${x},${y}`;
     });
     return `M ${points.join(' L ')} L 480,150 L 40,150 Z`;

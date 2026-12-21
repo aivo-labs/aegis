@@ -51,6 +51,8 @@ func EnsureDatabaseSchema(db *PgClient, defaultTenantID string) {
 		`ALTER TABLE infrastructure_nodes ADD COLUMN IF NOT EXISTS latest_processes JSONB NOT NULL DEFAULT '[]'::jsonb;`,
 		`ALTER TABLE infrastructure_nodes ADD COLUMN IF NOT EXISTS latest_processes_at TIMESTAMPTZ;`,
 		`ALTER TABLE infrastructure_nodes ADD COLUMN IF NOT EXISTS memory_used_mb INT NOT NULL DEFAULT 0;`,
+		`ALTER TABLE infrastructure_nodes ADD COLUMN IF NOT EXISTS host_inventory JSONB NOT NULL DEFAULT '{}'::jsonb;`,
+		`ALTER TABLE infrastructure_nodes ADD COLUMN IF NOT EXISTS monitored_domains JSONB NOT NULL DEFAULT '[]'::jsonb;`,
 
 		`CREATE TABLE IF NOT EXISTS security_audit_logs (
 			id BIGSERIAL,

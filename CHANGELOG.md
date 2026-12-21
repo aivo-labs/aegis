@@ -20,6 +20,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [1.4.0] — 2026-12-21 (Tag `v1.4.0` on `main`)
+
+### Added
+- **Continuous Per-Server Diagnostics & Live Update Posture**:
+  - **Lightweight Host Inventory (`apps/telemetry-agent/src/collector/inventory.rs`)**: read-only collection of Linux kernel version (`osrelease`), OS distribution (`os-release`), and active critical components (`Keycloak`, `PostgreSQL`, `Redis`, `Traefik`, `Nginx`, `PHP`, `Node.js`, `Docker`, `OpenSSH`, `Linux Kernel`, etc.).
+  - **Live CERT-FR Correlation & Background Scheduler (`apps/backend/internal/service/server_posture.go`)**: cross-references each server's components against live CERT-FR alerts & advisories (with cross-distro Linux kernel filtering) and automatically refreshes monitored domains (`GET /api/v1/audit/servers-posture`, `POST /api/v1/audit/server-domains`).
+  - **Fleet Health Board (`ServerPostureBoard.vue`)**: clickable server cards in the Diagnostics tab listing pending updates and enabling one-click domain binding.
+- **Interactive 2D Real-Time Network Flow Topology (`/app/topology`)**:
+  - **Zero-Dependency 2D Flow Graph (`AegisIsometricTopology.vue`)**: draggable 2D nodes (`Internet`, `Gate Proxy`, `Connected Servers`, `Egress Sinkhole :5053`), cubic Bézier edges with exact animated SSE packet tracking, pan/zoom controls, and automatic Eco/Pause mode.
+  - **Universal Node Sidepanel (`TopologyNodeInspector.vue`)**: slide-over inspector for any clicked node displaying live KPIs, recent events, top RAPL processes, and pending CERT-FR updates.
+
+### Changed / Fixed
+- **RAPL Telemetry Chart (`useTelemetry.ts`, `TelemetryPanel.vue`)**: aligned Power curve Y-scale with `maxYWatts` (fixing hover marker offset on 24h / 7d / 30d ranges) and refined SVG stroke width (`vector-effect="non-scaling-stroke"`).
+- **Backend & Cockpit Modularization**: split `dashboard_service.go` into focused files (`dashboard_threats.go`, `dashboard_energy.go`, `dashboard_export.go`), added `database.Store` interface, centralized `auditApi.ts`, and extracted `ProcessExplorerTable.vue`.
+
+---
+
 ## [1.4.0-beta.1] — 2026-12-20 (Tag `v1.4.0-beta.1` on `main`)
 
 ### Added

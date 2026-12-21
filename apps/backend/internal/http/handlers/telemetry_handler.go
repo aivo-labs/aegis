@@ -93,6 +93,31 @@ func (h *TelemetryHandler) IngestEnergy(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
+	var hostInv *domain.HostInventory
+	if rawInv, ok := body["host_inventory"].(map[string]any); ok {
+		inv := &domain.HostInventory{
+			KernelVersion: httputil.AsString(rawInv, "kernel_version", ""),
+			OSName:        httputil.AsString(rawInv, "os_name", ""),
+		}
+		if rawComps, ok := rawInv["components"].([]any); ok {
+			for _, rc := range rawComps {
+				cm, ok := rc.(map[string]any)
+				if !ok {
+					continue
+				}
+				inv.Components = append(inv.Components, domain.DetectedComponent{
+					Name:     httputil.AsString(cm, "name", ""),
+					Category: httputil.AsString(cm, "category", "system"),
+					Version:  httputil.AsString(cm, "version", "actif"),
+					Source:   httputil.AsString(cm, "source", "agent"),
+				})
+			}
+		}
+		if inv.KernelVersion != "" || inv.OSName != "" || len(inv.Components) > 0 {
+			hostInv = inv
+		}
+	}
+
 	payload := domain.EnergyTelemetry{
 		TenantID:             httputil.AsString(body, "tenant_id", ""),
 		Hostname:             hostname,
@@ -104,6 +129,7 @@ func (h *TelemetryHandler) IngestEnergy(w http.ResponseWriter, r *http.Request) 
 		CPUUtilizationPct:    cpuUtil,
 		MemoryUsedMB:         httputil.AsInt(body, "memory_used_mb", 0),
 		Processes:            procs,
+		HostInventory:        hostInv,
 	}
 	if err := h.telemetryService.IngestEnergy(payload); err != nil {
 		httputil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})

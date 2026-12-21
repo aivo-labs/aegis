@@ -62,6 +62,58 @@ export interface DnsChallengeResponse {
   message?: string;
 }
 
+export interface DetectedComponent {
+  name: string;
+  category: string;
+  version: string;
+  source: string;
+}
+
+export interface ServerUpdateItem {
+  cve_id: string;
+  component: string;
+  detected_version: string;
+  severity: string;
+  cvss: string;
+  title: string;
+  affected_versions: string;
+  remediation: string;
+  coverage_status: string;
+  blocked_by_aegis: boolean;
+  advisory_url?: string;
+  published_at?: string;
+}
+
+export interface ServerDomainPosture {
+  domain: string;
+  security_score: number;
+  security_grade: string;
+  eco_score: number;
+  eco_grade: string;
+  pqc_ready: boolean;
+  cve_count: number;
+  scanned_at: string;
+}
+
+export interface ServerPostureReport {
+  node_id: string;
+  hostname: string;
+  ip: string;
+  provider: string;
+  os_info: string;
+  kernel_version: string;
+  status: string;
+  health_score: number;
+  posture_status: 'UP_TO_DATE' | 'UPDATES_RECOMMENDED' | 'ACTION_REQUIRED';
+  components: DetectedComponent[];
+  updates_required: ServerUpdateItem[];
+  critical_updates: number;
+  high_updates: number;
+  monitored_domains: string[];
+  domains_posture: ServerDomainPosture[];
+  last_seen_at: string;
+}
+
 export interface VerifyOwnershipResponse {
   verified: boolean;
   verification_method?: string;
@@ -94,6 +146,19 @@ export const auditApi = {
     return apiRequest<{ status: string; schedule: PostureSchedule; audit?: AuditReport }>('/api/v1/audit/schedule', {
       method: 'POST',
       body: JSON.stringify({ domain, interval_hours: intervalHours, enabled }),
+    }, 60000);
+  },
+
+  async getServersPosture() {
+    return apiRequest<{ status: string; servers: ServerPostureReport[]; count: number }>('/api/v1/audit/servers-posture', {
+      method: 'GET',
+    });
+  },
+
+  async updateServerDomains(nodeId: string, domains: string[], scanNow = true) {
+    return apiRequest<{ status: string; node_id: string; monitored_domains: string[] }>('/api/v1/audit/server-domains', {
+      method: 'POST',
+      body: JSON.stringify({ node_id: nodeId, domains, scan_now: scanNow }),
     }, 60000);
   },
 

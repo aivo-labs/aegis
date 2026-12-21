@@ -13,7 +13,7 @@ import (
 )
 
 type ProtectionService struct {
-	db                *database.PgClient
+	db                database.Store
 	gateProxyURL      string
 	egressGatewayURL  string
 	mu                sync.RWMutex
@@ -21,7 +21,7 @@ type ProtectionService struct {
 	maxPayloadBytes   int
 }
 
-func NewProtectionService(db *database.PgClient, gateProxyURL, egressGatewayURL string, defaultProtection bool, defaultMaxPayload int) *ProtectionService {
+func NewProtectionService(db database.Store, gateProxyURL, egressGatewayURL string, defaultProtection bool, defaultMaxPayload int) *ProtectionService {
 	s := &ProtectionService{
 		db:                db,
 		gateProxyURL:      gateProxyURL,

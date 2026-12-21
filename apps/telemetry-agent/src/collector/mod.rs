@@ -1,5 +1,6 @@
 pub mod composite;
 pub mod cpu;
+pub mod inventory;
 pub mod process_spawn;
 pub mod processes;
 pub mod rapl;

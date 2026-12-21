@@ -26,7 +26,7 @@ Every item is tracked strictly by **implementation status (`✅ Delivered`, `�
 | **Hardening** | **v1.2.1/v1.2.2 TimescaleDB Failover, Rust Worker Filter & Sovereign Precision UI** | **✅ Delivered (v1.2.2)** | **P1 (High)** | `apps/backend/internal/database/`, `telemetry-agent`, `web`, `aegis-cloud` | `/etc/hosts` Docker link & dynamic `lastGoodIP` failover (zero 500s), benign worker spawn filter, CPU clamping `[0, 100]%`, Ollama micro-SLM resilience & anti-vibe UI/UX overhaul |
 | **v1.3 (P1.5)** | **#5-Bis "Anti-Artex" Shield (Autonomous Offensive AI Defense)** | **✅ Delivered (v1.3)** | **P1.5 (High)** | `gate-proxy`, `egress-gateway` | Opaque `403`, Adaptive Tarpit & Canary Honeypot anti-LLM, OAST/LOTC Sinkhole (`interact.sh`), API BOLA/IDOR/Swagger shield, UA mismatch & BFF Context-Binding |
 | **v1.3.1 (P1.6)** | **P0 Security Hardening, CTF Arena & Full CERT-FR Sync** | **✅ Delivered (v1.3.1+)** | **P0 (Critical)** | `gate-proxy`, `backend` | Control-Plane lockdown, anti-spoofing IP, strict OIDC PKCE, and dual CERT-FR ingestion (`alerte/feed` + `avis/feed` + ANSSI JSON enrichment) |
-| **v1.4 (P1.7)** | **Multi-Server Cockpit, Process Power Attribution, Live Server Diagnostics & Isometric Topology** | **🚧 In Progress** | **P1.7 (High)** | `telemetry-agent`, `backend`, `web` | Global fleet ↔ per-server view, real RAPL per-process/container watts, continuous per-server update posture, live frugal SVG isometric network map |
+| **v1.4 (P1.7)** | **Multi-Server Cockpit, Process Power Attribution, Live Server Diagnostics & Isometric Topology** | **✅ Delivered (v1.4)** | **P1.7 (High)** | `telemetry-agent`, `backend`, `web` | Global fleet ↔ per-server view, real RAPL per-process/container watts, continuous per-server update posture, live frugal SVG isometric network map |
 | **P2** | **#6 L3/L4 eBPF / XDP Kernel Filter, `SIGKILL` Kill-Switch & CVE Audit** | **⏳ In Design** | **P2 (Medium)** | `apps/telemetry-agent/src/` | NIC-level `XDP_DROP` (`< 0.005 ms`) against malformed TCP SYN options, active `< 10 ms` `SIGKILL` on rogue shell spawn + `uname -r` alerts |
 | **P2** | **#7 Enterprise DNS Filtering & Shadow IT (DoH/DoT)** | **⏳ Planned** | **P2 (Medium)** | `apps/egress-gateway/src/` | Central DHCP/`:5053` + remote DoH/DoT resolver regulating RAT tools (TeamViewer, AnyDesk, RustDesk) in Prod/DMZ |
 | **P2** | **#8 Frugal Rust Endpoint Agent (`< 10 MB`) & PQC `mTLS`** | **⏳ In Design** | **P2 (Medium)** | New `aegis-node-agent` (Rust) + `web` | Cross-platform workstation CVE & hygiene probe over **hybrid post-quantum `mTLS` (`X25519MLKEM768`)** + conditional access |
@@ -147,9 +147,9 @@ Before listing upcoming P2/P3 locks, the following capabilities are **already im
 
 ---
 
-## 🖥️ Phase P1.7 (v1.4) — Multi-Server Cockpit, Process Observability & Isometric Topology (🚧 In Progress)
+## 🖥️ Phase P1.7 (v1.4) — Multi-Server Cockpit, Process Observability & Isometric Topology (✅ Delivered)
 
-- **Status:** 🚧 In Progress (`v1.4`)
+- **Status:** ✅ Delivered (`v1.4`)
 - **Priority:** High (**P1.7** — Multi-node SOC ergonomics, granular GreenOps telemetry & continuous per-server posture)
 - **Technical Plan (4 Ordered Bricks):**
   1. **Full CERT-FR Ingestion — Alerts + Advisories with ANSSI JSON Enrichment (`certfr_sync.go`)**:

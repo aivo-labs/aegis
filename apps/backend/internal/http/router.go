@@ -86,6 +86,8 @@ func NewRouter(p RouterParams) *http.ServeMux {
 	mux.HandleFunc("/api/v1/audit/passive-scan", p.AuditHandler.PassiveScan)
 	mux.HandleFunc("/api/v1/audit/latest", p.AuditHandler.Latest)
 	mux.HandleFunc("/api/v1/audit/schedule", p.AuditHandler.Schedule)
+	mux.HandleFunc("/api/v1/audit/servers-posture", p.AuditHandler.ServersPosture)
+	mux.HandleFunc("/api/v1/audit/server-domains", p.AuditHandler.ServerDomains)
 	mux.HandleFunc("/api/v1/audit/request-verification", p.AuditHandler.RequestVerification)
 	mux.HandleFunc("/api/v1/audit/verify-ownership", p.AuditHandler.VerifyOwnership)
 

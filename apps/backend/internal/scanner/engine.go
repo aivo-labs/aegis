@@ -23,7 +23,7 @@ var (
 )
 
 // RunPassiveDomainScan exécute le scan passif sur jusqu'à 5 pages du domaine en parallèle (Goroutines).
-func RunPassiveDomainScan(db *database.PgClient, rawDomain string) domain.PassiveAuditResult {
+func RunPassiveDomainScan(db database.Store, rawDomain string) domain.PassiveAuditResult {
 	startTime := time.Now()
 	domainName := NormalizeDomain(rawDomain)
 	if domainName == "" {

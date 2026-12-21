@@ -14,6 +14,23 @@ pub struct ProcessEnergy {
     pub share_pct: f64,
 }
 
+/// Composant logiciel critique détecté en lecture seule sur le serveur
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DetectedComponent {
+    pub name: String,
+    pub category: String,
+    pub version: String,
+    pub source: String,
+}
+
+/// Inventaire matériel/logiciel léger remonté par telemetry-agent pour la corrélation CVE continue
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct HostInventory {
+    pub kernel_version: String,
+    pub os_name: String,
+    pub components: Vec<DetectedComponent>,
+}
+
 /// Structure du payload de télémétrie énergétique transmis à l'API Aegis Gate
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct EnergyPayload {
@@ -28,6 +45,8 @@ pub struct EnergyPayload {
     pub memory_used_mb: u64,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub processes: Vec<ProcessEnergy>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_inventory: Option<HostInventory>,
 }
 
 impl EnergyPayload {
@@ -53,12 +72,18 @@ impl EnergyPayload {
             energy_joules_delta,
             memory_used_mb: 0,
             processes: Vec::new(),
+            host_inventory: None,
         }
     }
 
     pub fn with_processes(mut self, processes: Vec<ProcessEnergy>, memory_used_mb: u64) -> Self {
         self.processes = processes;
         self.memory_used_mb = memory_used_mb;
+        self
+    }
+
+    pub fn with_inventory(mut self, inventory: HostInventory) -> Self {
+        self.host_inventory = Some(inventory);
         self
     }
 }

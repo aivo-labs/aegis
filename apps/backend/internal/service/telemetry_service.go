@@ -12,12 +12,12 @@ import (
 )
 
 type TelemetryService struct {
-	db                *database.PgClient
+	db                database.Store
 	protectionService *ProtectionService
 	defaultTenantID   string
 }
 
-func NewTelemetryService(db *database.PgClient, protectionService *ProtectionService, defaultTenantID string) *TelemetryService {
+func NewTelemetryService(db database.Store, protectionService *ProtectionService, defaultTenantID string) *TelemetryService {
 	return &TelemetryService{
 		db:                db,
 		protectionService: protectionService,
@@ -114,10 +114,51 @@ func (s *TelemetryService) IngestEnergy(t domain.EnergyTelemetry) error {
 	// Plafonnement strict du CPU entre 0.0 et 100.0% pour respecter la contrainte CHECK PostgreSQL
 	cpuUtil := math.Max(0.0, math.Min(100.0, t.CPUUtilizationPct))
 
-	// Mise à jour du snapshot temps réel des processus et de la RAM sur le nœud
+	// Mise à jour du snapshot temps réel des processus, de la RAM et de l'inventaire logiciel sur le nœud
+	if t.HostInventory != nil {
+		if invJSON, err := json.Marshal(t.HostInventory); err == nil {
+			osDisplay := strings.TrimSpace(t.HostInventory.OSName)
+			if t.HostInventory.KernelVersion != "" && t.HostInventory.KernelVersion != "Linux" {
+				if osDisplay != "" {
+					osDisplay = fmt.Sprintf("%s (Kernel %s)", osDisplay, t.HostInventory.KernelVersion)
+				} else {
+					osDisplay = fmt.Sprintf("Linux %s", t.HostInventory.KernelVersion)
+				}
+			}
+			if len(osDisplay) > 95 {
+				osDisplay = osDisplay[:95]
+			}
+			if osDisplay != "" {
+				if err := s.db.Exec(fmt.Sprintf(`
+					UPDATE infrastructure_nodes
+					SET host_inventory = %s::jsonb,
+					    os_info = %s,
+					    updated_at = CURRENT_TIMESTAMP
+					WHERE id = %s;`,
+					database.QuoteLiteral(string(invJSON)),
+					database.QuoteLiteral(osDisplay),
+					database.QuoteLiteral(nodeID),
+				)); err != nil {
+					log.Printf("⚠️ [TelemetryService] Mise à jour host_inventory/os_info échouée pour %s: %v", nodeID, err)
+				}
+			} else {
+				if err := s.db.Exec(fmt.Sprintf(`
+					UPDATE infrastructure_nodes
+					SET host_inventory = %s::jsonb,
+					    updated_at = CURRENT_TIMESTAMP
+					WHERE id = %s;`,
+					database.QuoteLiteral(string(invJSON)),
+					database.QuoteLiteral(nodeID),
+				)); err != nil {
+					log.Printf("⚠️ [TelemetryService] Mise à jour host_inventory échouée pour %s: %v", nodeID, err)
+				}
+			}
+		}
+	}
+
 	if len(t.Processes) > 0 {
 		if procsJSON, err := json.Marshal(t.Processes); err == nil {
-			_ = s.db.Exec(fmt.Sprintf(`
+			if err := s.db.Exec(fmt.Sprintf(`
 				UPDATE infrastructure_nodes
 				SET latest_processes = %s::jsonb,
 				    latest_processes_at = CURRENT_TIMESTAMP,
@@ -128,10 +169,12 @@ func (s *TelemetryService) IngestEnergy(t domain.EnergyTelemetry) error {
 				database.QuoteLiteral(string(procsJSON)),
 				t.MemoryUsedMB,
 				database.QuoteLiteral(nodeID),
-			))
+			)); err != nil {
+				log.Printf("⚠️ [TelemetryService] Mise à jour latest_processes échouée pour %s: %v", nodeID, err)
+			}
 		}
 	} else if t.MemoryUsedMB > 0 {
-		_ = s.db.Exec(fmt.Sprintf(`
+		if err := s.db.Exec(fmt.Sprintf(`
 			UPDATE infrastructure_nodes
 			SET memory_used_mb = %d,
 			    status = 'active',
@@ -139,7 +182,9 @@ func (s *TelemetryService) IngestEnergy(t domain.EnergyTelemetry) error {
 			WHERE id = %s;`,
 			t.MemoryUsedMB,
 			database.QuoteLiteral(nodeID),
-		))
+		)); err != nil {
+			log.Printf("⚠️ [TelemetryService] Mise à jour memory_used_mb échouée pour %s: %v", nodeID, err)
+		}
 	}
 
 	insertSQL := fmt.Sprintf(`

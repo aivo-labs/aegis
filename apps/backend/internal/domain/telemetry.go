@@ -45,7 +45,22 @@ type ProcessTelemetry struct {
 	SharePct   float64 `json:"share_pct"`
 }
 
-// EnergyTelemetry contient les mesures de puissance matérielle (RAPL / Scaphandre) et les processus actifs.
+// DetectedComponent représente un logiciel critique détecté en lecture seule sur un serveur.
+type DetectedComponent struct {
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	Version  string `json:"version"`
+	Source   string `json:"source"`
+}
+
+// HostInventory contient le noyau Linux, l'OS et les composants logiciels actifs d'un serveur.
+type HostInventory struct {
+	KernelVersion string              `json:"kernel_version"`
+	OSName        string              `json:"os_name"`
+	Components    []DetectedComponent `json:"components"`
+}
+
+// EnergyTelemetry contient les mesures de puissance matérielle (RAPL / Scaphandre), processus et inventaire.
 type EnergyTelemetry struct {
 	TenantID             string             `json:"tenant_id"`
 	Hostname             string             `json:"hostname"`
@@ -57,4 +72,5 @@ type EnergyTelemetry struct {
 	CPUUtilizationPct    float64            `json:"cpu_utilization_pct"`
 	MemoryUsedMB         int                `json:"memory_used_mb"`
 	Processes            []ProcessTelemetry `json:"processes,omitempty"`
+	HostInventory        *HostInventory     `json:"host_inventory,omitempty"`
 }
