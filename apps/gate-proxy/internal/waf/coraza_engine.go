@@ -38,6 +38,8 @@ SecAction "id:900000,phase:1,pass,t:none,nolog,tag:'OWASP_CRS',ver:'OWASP_CRS/4.
 SecAction "id:900110,phase:1,pass,t:none,nolog,tag:'OWASP_CRS',ver:'OWASP_CRS/4.14.0',setvar:tx.inbound_anomaly_score_threshold=5"
 Include @crs-setup.conf.example
 Include @owasp_crs/*.conf
+# Désactivation des faux positifs protocolaires courants derrière Traefik ForwardAuth / navigateurs modernes
+SecRuleRemoveById 920170 920180 920280 920350 920420
 `, paranoiaLevel)
 
 	cfg := coraza.NewWAFConfig().
@@ -56,7 +58,7 @@ Include @owasp_crs/*.conf
 }
 
 // Inspect évalue la requête (URI, en-têtes, corps) à travers OWASP CRS v4 et retourne un WafVerdict si bloquée.
-func (c *CorazaEngine) Inspect(ctx domain.InspectionContext, canonicalTarget string, entropy float64) *domain.WafVerdict {
+func (c *CorazaEngine) Inspect(ctx domain.InspectionContext, _ string, entropy float64) *domain.WafVerdict {
 	if c == nil || c.waf == nil {
 		return nil
 	}
@@ -83,7 +85,18 @@ func (c *CorazaEngine) Inspect(ctx domain.InspectionContext, canonicalTarget str
 	}
 	tx.ProcessURI(rawURI, method, "HTTP/1.1")
 
+	hasBody := len(ctx.RawBody) > 0 &&
+		method != http.MethodGet &&
+		method != http.MethodHead &&
+		method != http.MethodOptions
+
 	for k, vals := range ctx.Headers {
+		lowerK := strings.ToLower(k)
+		// En mode Traefik ForwardAuth (sous-requête sans corps), ne pas transmettre Content-Length / Transfer-Encoding / Content-Type
+		// qui provoqueraient un faux positif de désynchronisation de corps dans Coraza.
+		if !hasBody && (lowerK == "content-length" || lowerK == "transfer-encoding" || lowerK == "content-type") {
+			continue
+		}
 		for _, v := range vals {
 			tx.AddRequestHeader(k, v)
 		}
@@ -96,16 +109,13 @@ func (c *CorazaEngine) Inspect(ctx domain.InspectionContext, canonicalTarget str
 		return buildCorazaVerdict(tx, it.RuleID, it.Status, entropy)
 	}
 
-	bodyToInspect := ctx.RawBody
-	if bodyToInspect == "" && canonicalTarget != "" && canonicalTarget != rawURI {
-		bodyToInspect = canonicalTarget
-	}
-	if len(bodyToInspect) > 0 {
-		if it, _, err := tx.WriteRequestBody([]byte(bodyToInspect)); err == nil && it != nil {
+	if hasBody {
+		if it, _, err := tx.WriteRequestBody([]byte(ctx.RawBody)); err == nil && it != nil {
 			return buildCorazaVerdict(tx, it.RuleID, it.Status, entropy)
 		}
 	}
 
+	// Phase 2 OWASP CRS v4 (évalue ARGS / query string + score d'anomalie final 949110 même sur GET)
 	if it, err := tx.ProcessRequestBody(); err == nil && it != nil {
 		return buildCorazaVerdict(tx, it.RuleID, it.Status, entropy)
 	}
@@ -177,8 +187,9 @@ func classifyCRSRule(ruleID int) (string, domain.ThreatSeverity, int) {
 		case "913":
 			return "PENTEST_SCANNER_DETECTED", domain.SeverityHigh, 91
 		case "920", "921":
-			return "HTTP_PROTOCOL_VIOLATION", domain.SeverityHigh, 90
+			// Score 75 (< seuil Auto-Jail 90) : une bizarrerie protocolaire navigateur ne doit jamais bannir une IP
+			return "HTTP_PROTOCOL_VIOLATION", domain.SeverityMedium, 75
 		}
 	}
-	return "OWASP_CRS_VIOLATION", domain.SeverityHigh, 92
+	return "OWASP_CRS_VIOLATION", domain.SeverityHigh, 85
 }

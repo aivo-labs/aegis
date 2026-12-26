@@ -117,4 +117,32 @@ func TestCompositeInspector_CorazaCRSv4AndAntiArtex(t *testing.T) {
 	if vClean.Blocked || vClean.HTTPStatus != http.StatusOK {
 		t.Fatalf("expected legitimate API traffic ALLOW, got %+v", vClean)
 	}
+
+	// 10. Non-régression : GET navigateur avec paramètres encodés ne doit JAMAIS déclencher 920170 ni Auto-Jail
+	vEncodedGet := inspector.Inspect(domain.InspectionContext{
+		URL:      "/fr/blog?search=s%C3%A9curit%C3%A9%20cloud&page=1",
+		Method:   http.MethodGet,
+		Headers:  http.Header{"User-Agent": {"Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0"}, "Host": {"aivo.fr"}},
+		ClientIP: "92.157.163.164",
+	})
+	if vEncodedGet.Blocked {
+		t.Fatalf("expected encoded browser GET to ALLOW, got %+v", vEncodedGet)
+	}
+
+	// 11. Non-régression : Traefik ForwardAuth POST avec Content-Length mais RawBody vide ne doit PAS bloquer
+	vFwdPost := inspector.Inspect(domain.InspectionContext{
+		URL:    "/api/contact",
+		Method: http.MethodPost,
+		Headers: http.Header{
+			"User-Agent":     {"Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0"},
+			"Host":           {"aivo.fr"},
+			"Content-Length": {"420"},
+			"Content-Type":   {"application/json"},
+		},
+		RawBody:  "",
+		ClientIP: "92.157.163.164",
+	})
+	if vFwdPost.Blocked {
+		t.Fatalf("expected ForwardAuth POST without body to ALLOW, got %+v", vFwdPost)
+	}
 }
