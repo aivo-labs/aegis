@@ -1,9 +1,11 @@
 ---
-title: Egress Gateway (CoreDNS, Nimble 9B & Anti-Exfiltration)
-description: Sovereign outbound filtering, C2 command-and-control neutralization, algorithmic DGA detection, AI agent exfiltration protection, and System One inference engine.
+title: Egress Gateway (Go DNS Sinkhole, Upstream Resolver & OAST/LOTC Guard)
+description: Native Go 1.25 outbound DNS sinkhole (miekg/dns), real upstream resolution, thread-safe DNS-to-IP allowlist, OAST/LOTC blocking, DGA Shannon entropy, and System One fallback.
 ---
 
-The **Aegis Egress** gateway (`apps/egress-gateway`) secures the outbound boundary of the information system. While traditional security postures exclusively guard incoming traffic (Ingress), Aegis Egress prevents malwares, ransomware implants, and **compromised autonomous AI agents** from exfiltrating proprietary data or establishing outbound Command & Control (C2) communication channels.
+The **Aegis Egress** gateway (`apps/egress-gateway`) is a compiled **Go 1.25** outbound security boundary (< 10 MiB RAM) built on `miekg/dns`. It blocks C2 callbacks, blind exploit OAST relays (`interact.sh`, `oast.*`, `burpcollaborator.net`), cloud exfiltration tunnels (`ngrok`, `trycloudflare.com`), and high-entropy DGA domains (`0.0.0.0` / `::` sinkhole) while performing **real upstream DNS resolution** (`EGRESS_UPSTREAM_DNS`) and automatically populating a thread-safe **DNS-to-IP Allowlist** (`/api/v1/egress/verify-connection`) to block raw-IP reverse shells.
+
+> **New in v1.5**: Native Go binary with built-in `--dns-query <domain>` probe, real upstream failover (`1.1.1.1:53,9.9.9.9:53`), and zero Node.js runtime overhead. See [v1.5 Release Notes](/docs/releases/v1-5/).
 
 ---
 

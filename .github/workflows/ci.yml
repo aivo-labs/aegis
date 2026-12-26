@@ -26,10 +26,14 @@ jobs:
         with:
           go-version: '1.25'
 
-      - name: Tests unitaires du Backend Go
+      - name: Tests unitaires Go (Backend, Gate PEP Coraza CRS v4 & Egress Gateway)
         run: |
-          echo "Exécution des tests unitaires Go..."
-          cd apps/backend && go test -v ./...
+          echo "Exécution des tests unitaires Go (Backend)..."
+          (cd apps/backend && go test -v ./...)
+          echo "Exécution des tests unitaires Go (Egress Gateway)..."
+          (cd apps/egress-gateway && go test -race -v ./...)
+          echo "Exécution des tests unitaires Go (Gate Proxy Coraza CRS v4)..."
+          (cd apps/gate-proxy && go test -race -v ./...)
 
       - name: Configuration de pnpm v9
         uses: pnpm/action-setup@v4
@@ -45,12 +49,7 @@ jobs:
       - name: Installation des dépendances monorepo
         run: pnpm install --frozen-lockfile=false
 
-      - name: Compilation TypeScript des Passerelles
-        run: |
-          pnpm --filter @aivo/aegis-gate-proxy build
-          pnpm --filter @aivo/aegis-egress-gateway build
-
-      - name: Exécution des tests unitaires Monorepo (Gate PEP, Egress DNS, Web)
+      - name: Exécution des tests unitaires Monorepo (Web)
         run: pnpm test
 
       - name: Compilation du Cockpit Web (Astro + Vue 3)

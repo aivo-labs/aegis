@@ -1,9 +1,11 @@
 ---
-title: Ingress PEP Gateway (WAF, Pure BFF & Virtual Patching)
-description: Zero-Trust network-interception architecture, OWASP Top 10 filtering, RFC 413 overflow defense, Shannon entropy detection, and Pure BFF session management.
+title: Ingress PEP Gateway (Coraza OWASP CRS v4, Anti-Artex & Pure BFF)
+description: Native Go 1.25 Zero-Trust interception gateway embedding Coraza WAF v3 (OWASP CRS v4), Aegis Anti-Artex shield, RFC 413/431 hardening, and Pure BFF session management.
 ---
 
-The **Aegis Gate PEP (Policy Enforcement Point)** gateway is the frontline sovereign shield of the Aegis ecosystem (`apps/gate-proxy`). Deployed in-line or integrated as an external authorization subrequest (`ForwardAuth`), it scrutinizes every inbound packet before it reaches the internal application network, delivering a deterministic security verdict in **under 1.5 milliseconds**.
+The **Aegis Gate PEP (Policy Enforcement Point)** gateway (`apps/gate-proxy`) is a compiled **Go 1.25** frontline shield (~33 MiB RAM) embedding **Coraza WAF v3 + OWASP Core Rule Set v4** in memory alongside Aegis's proprietary **Anti-Artex** layer (opaque Stealth `403`, bounded Adaptive Tarpit, Canary Honeypot, API Schema/GraphQL lockdown, BOLA sliding window, and Pure BFF AES-256-GCM Context-Binding). Deployed in-line (`:8000`) or via Traefik `ForwardAuth` (`/_aegis/verify`), it delivers deterministic verdicts in **under 1.5 milliseconds**.
+
+> **New in v1.5**: Configurable OWASP CRS paranoia (`AEGIS_WAF_PARANOIA_LEVEL=1..4`), Pre-WAF `HTTP 413` volumetric breaker evaluated before IP blacklists, and `HTTP 431` / RFC 2046 multipart hardening. See [v1.5 Release Notes](/docs/releases/v1-5/).
 
 ---
 

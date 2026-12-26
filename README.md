@@ -205,9 +205,9 @@ aegis/
 ├── apps/
 │   ├── backend/            # Sovereign native Go engine (REST API, Passive scanner, Honeypot)
 │   ├── docs/               # Official Astro Starlight documentation (Bilingual EN/FR)
-│   ├── egress-gateway/     # Outbound DNS gateway with hardened CoreDNS & C2 Sinkhole
-│   ├── gate-proxy/         # Ultra-lightweight Ingress PEP / WAF gateway (< 25 MB RAM)
-│   ├── telemetry-agent/    # Native Rust hardware sensor (Real Linux RAPL Watts)
+│   ├── egress-gateway/     # Native Go outbound DNS gateway (miekg/dns, real upstream & C2/OAST Sinkhole)
+│   ├── gate-proxy/         # Native Go Ingress PEP / WAF gateway (Coraza OWASP CRS v4 & Anti-Artex)
+│   ├── telemetry-agent/    # Native Rust hardware sensor & kernel confinement (RAPL + eBPF/XDP + /proc fallback)
 │   └── web/                # Unified frontend: Vue 3 SOC Cockpit, Kanban, Astro 5 Landing
 ├── deploy/
 │   ├── docker-compose/     # Docker compose variations (bare-metal, enterprise)
@@ -251,12 +251,13 @@ To connect remote servers, gateways, and telemetry probes to the Control Plane, 
 | **P0/P1** | **#4 HTTP Protocol Hardening (`431`) & Shell-Spawn Watch** | **✅ Delivered** | **P1 (High)** | `apps/gate-proxy/src/`, `apps/telemetry-agent` | Strict `HTTP 431` header budgets (`8 KB`), RFC multipart validation & runtime shell spawn filtering (`is_benign_worker_child_cmd`) |
 | **P0/P1** | **#5 Continuous Passive Posture, PQC (`ML-KEM`) & Remediation** | **✅ Delivered** | **P1 (High)** | `apps/backend/internal/scanner/` | Go passive scanner, **PQC `X25519MLKEM768` (FIPS 203)** probe, scheduled audits, drift detection & remediation wizard |
 | **v1.3 (P1.5)** | **#5-Bis "Anti-Artex" Shield (Autonomous Offensive AI Defense)** | **✅ Delivered (v1.3)** | **P1.5 (High)** | `gate-proxy`, `egress-gateway` | Opaque `403`, Adaptive Tarpit & Canary Honeypot anti-LLM, OAST/LOTC Sinkhole (`interact.sh`), API BOLA/IDOR/Swagger shield, UA mismatch & BFF Context-Binding |
-| **v1.3.1 (P1.6)** | **P0 Security & CTF Arena Hardening** | **✅ Delivered (v1.3.1)** | **P0 (Critical)** | `gate-proxy`, `backend`, `docker-compose.ctf.yml` | Constant-time `X-Aegis-Internal-Token` on control/mutating routes, right-to-left `X-Forwarded-For` anti-spoofing, strict OIDC PKCE, expanded header WAF & Tarpit concurrency caps |
-| **P2** | **#6 Coraza WAF (OWASP CRS v4), Go Edge Consolidation & eBPF `SIGKILL`** | **⏳ Next Up** | **P2 (High — Pillar #1)** | `gate-proxy`, `egress-gateway`, `telemetry-agent` | Battle-tested OWASP CRS v4 + Anti-Artex layer in native Go (`miekg/dns` + `nftables`), real-time eBPF `sched_process_exec` `SIGKILL < 10 ms` & `XDP_DROP` |
+| **v1.3.1 (P1.6)** | **P0 Security Hardening, CTF Arena & Full CERT-FR Sync** | **✅ Delivered (v1.3.1)** | **P0 (Critical)** | `gate-proxy`, `backend`, `docker-compose.ctf.yml` | Constant-time `X-Aegis-Internal-Token`, right-to-left `X-Forwarded-For` anti-spoofing, strict OIDC PKCE & dual CERT-FR ingestion (`alerte/feed` + `avis/feed`) |
+| **v1.4 (P1.7)** | **Multi-Server Cockpit, Process Power Attribution, Live Server Diagnostics & 2D Topology** | **✅ Delivered (v1.4)** | **P1.7 (High)** | `telemetry-agent`, `backend`, `web` | Global fleet ↔ per-server view, real RAPL per-process/container watts, continuous per-server update posture, live interactive SVG network topology |
+| **v1.5 (P2)** | **#6 Coraza WAF (OWASP CRS v4), Go Consolidation, Kernel Containment & Pluggable Alerting** | **✅ Delivered (v1.5)** | **P2 (High — Pillar #1)** | `gate-proxy` (Go), `egress-gateway` (Go), `telemetry-agent` (Rust), `backend/notify` | `54.85 MiB RAM` total core: OWASP CRS v4 + Anti-Artex in Go, `miekg/dns` + real upstream DNS, eBPF CO-RE + optional `SIGKILL` + `XDP_DROP`, multi-channel alerting (Slack/Discord/Teams/Email/SMS/HMAC Webhook) |
 | **P2** | **#7 Post-Quantum Hybrid `mTLS` (`X25519MLKEM768`) & NIS 2 / EFRAG Proofs** | **⏳ In Design** | **P2 (High — Pillar #3)** | `telemetry-agent`, `backend`, `web` | Native Go 1.25 / Rust `rustls-post-quantum` `mTLS` against HNDL + signed auditable PDF/JSON compliance reports (RAPL Joules/Watts + CERT-FR CVE + WAF proofs) |
 | **P3** | **#8 "Two-Door" AI Governance & Zero-Secret Egress (AI DLP)** | **⏳ In Design** | **P3 (R&D — Pillar #2)** | `gate-proxy` (Edge) & `egress-gateway` | Inbound Prompt Injection guardrails + **Zero-Secret Placeholder** (zero API keys in agent sandbox, PII scrubbing & boundary injection) |
 | **P3** | **#9 Zero-Trust MCP Gateway & PQC AI Act Ledger (`ML-DSA-65`)** | **⏳ In Design** | **P3 (R&D — Pillars #2 & #3)** | `gate-proxy`, host `seccomp`/eBPF & `backend` | Per-identity MCP (`tools/list`, `tools/call`) filtering, kernel sandboxing & immutable **`Ed25519 + ML-DSA-65` (FIPS 204)** audit ledger |
-| **P3** | **#10 Live Open-Source CTI Feeds & `< 1B` CPU Micro-SLMs** | **🚧 Partial** | **P3 (R&D)** | `apps/egress-gateway/src/cti/blocklist.ts`, Ollama | Static C2/OAST blocklist + resilient **Qwen 0.5B / Nimble** SLM **done**; adds live Abuse.ch/ThreatFox/CERT-FR/CISA KEV sync |
+| **P3** | **#10 Live Open-Source CTI Feeds & `< 1B` CPU Micro-SLMs** | **🚧 Partial** | **P3 (R&D)** | `apps/egress-gateway/internal/cti/`, Ollama | Static C2/OAST blocklist + resilient **Qwen 0.5B / Nimble** SLM **done**; adds live Abuse.ch/ThreatFox/CERT-FR/CISA KEV sync |
 
 > [!NOTE]
 > **3-Pillar Focus & Sovereign Ecosystem**: Aegis concentrates its core roadmap on **Edge Shield**, **Egress & AI/MCP Boundary**, and **Sovereign Green & PQC Compliance**. Non-core domains (workstation EDR, corporate DNS/RAT, VLAN ZTNA, collaborative P2P CTI) are addressed via native connectors & sovereign partnerships (**CrowdSec**, **Wazuh / HarfangLab / Tehtris**, **NetBird / Headscale**, **Bind9 RPZ / AdGuard** — see [ROADMAP.md](ROADMAP.md)).  

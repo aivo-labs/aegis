@@ -1,11 +1,14 @@
 pub mod composite;
 pub mod cpu;
+pub mod enforcer;
 pub mod inventory;
+pub mod kernel_monitor;
 pub mod process_spawn;
 pub mod processes;
 pub mod rapl;
 pub mod scaphandre;
 pub mod vps;
+pub mod xdp_filter;
 
 use std::future::Future;
 use std::pin::Pin;

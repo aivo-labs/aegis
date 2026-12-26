@@ -15,8 +15,10 @@
     "dev:docs": "pnpm --filter @aivo/aegis-docs dev",
     "build:docs": "pnpm --filter @aivo/aegis-docs build",
     "scan": "pnpm --filter @aivo/aegis-scanner scan",
-    "test": "pnpm --filter @aivo/aegis-gate-proxy test && pnpm --filter @aivo/aegis-egress-gateway test && pnpm --filter @aivo/aegis-web test",
-    "test:gateways": "node --test apps/gate-proxy/dist/test/inspector.test.js && node --test apps/egress-gateway/dist/test/egress.test.js",
+    "test": "pnpm --filter @aivo/aegis-web test",
+    "test:egress": "cd apps/egress-gateway && go test -race -v ./...",
+    "test:gate": "cd apps/gate-proxy && go test -race -v ./...",
+    "test:gateways": "(cd apps/gate-proxy && go test -race -v ./...) && (cd apps/egress-gateway && go test -race -v ./...)",
     "test:pentest": "./scripts/run-pentest-demo.sh"
   },
   "pnpm": {

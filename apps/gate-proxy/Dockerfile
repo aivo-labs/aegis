@@ -1,27 +1,31 @@
 # =============================================================================
-# AEGIS GATE PEP & WAF — PASSERELLE D'INTERCEPTION INGRESS LÉGÈRE (< 25 MB RAM)
+# AEGIS GATE PEP & WAF — GO NATIF + CORAZA OWASP CRS v4 + ANTI-ARTEX (< 35 MB)
 # =============================================================================
+FROM golang:1.25-alpine AS builder
 
-FROM node:22-alpine AS builder
+WORKDIR /build
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o aegis-gate ./cmd/gate/main.go
+
+# =============================================================================
+# RUNTIME IMAGE (ALPINE MINIMALE)
+# =============================================================================
+FROM alpine:3.20
+
+RUN apk add --no-cache ca-certificates tzdata
 
 WORKDIR /app
 
-COPY package.json tsconfig.json ./
-RUN npm install
-
-COPY src/ ./src/
-RUN npx tsc -p tsconfig.json
-
-FROM node:22-alpine AS runner
-
-WORKDIR /app
-
-COPY package.json ./
-COPY --from=builder /app/dist ./dist
+COPY --from=builder /build/aegis-gate /app/aegis-gate
+RUN chmod +x /app/aegis-gate
 
 EXPOSE 8000
 
-ENV NODE_ENV=production
 ENV GATE_PORT=8000
 
-CMD ["node", "dist/src/index.js"]
+ENTRYPOINT ["/app/aegis-gate"]
