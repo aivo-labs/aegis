@@ -9,6 +9,7 @@ import (
 	"github.com/aivo-labs/aegis/backend/internal/database"
 	internalHttp "github.com/aivo-labs/aegis/backend/internal/http"
 	"github.com/aivo-labs/aegis/backend/internal/http/handlers"
+	"github.com/aivo-labs/aegis/backend/internal/notify"
 	"github.com/aivo-labs/aegis/backend/internal/service"
 )
 
@@ -28,6 +29,10 @@ func Run() {
 	}
 	database.EnsureDatabaseSchema(db, cfg.DefaultTenantID)
 
+	// Moteur de notifications temps réel pluggable (Slack, Discord, Teams, Email, SMS, Webhook)
+	notifyDispatcher := notify.NewDispatcherFromEnv()
+	defer notifyDispatcher.Close()
+
 	// Services métier
 	protectionSvc := service.NewProtectionService(
 		db,
@@ -37,6 +42,7 @@ func Run() {
 		cfg.DefaultMaxPayloadBytes,
 	)
 	telemetrySvc := service.NewTelemetryService(db, protectionSvc, cfg.DefaultTenantID)
+	telemetrySvc.SetNotifier(notifyDispatcher)
 	auditSvc := service.NewAuditService(db, cfg.DefaultTenantID)
 	cveSvc := service.NewCveService(db)
 	auditSvc.SetCveService(cveSvc)
@@ -45,13 +51,14 @@ func Run() {
 
 	// Initialisation des contrôleurs HTTP
 	router := internalHttp.NewRouter(internalHttp.RouterParams{
-		HealthHandler:     handlers.NewHealthHandler(protectionSvc, cfg.Port),
-		TelemetryHandler:  handlers.NewTelemetryHandler(telemetrySvc),
-		ProtectionHandler: handlers.NewProtectionHandler(protectionSvc),
-		DashboardHandler:  handlers.NewDashboardHandler(dashboardSvc, protectionSvc),
-		AuditHandler:      handlers.NewAuditHandler(auditSvc),
-		CveHandler:        handlers.NewCveHandler(cveSvc),
-		AgentHandler:      handlers.NewAgentHandler(cfg.DefaultTenantID),
+		HealthHandler:        handlers.NewHealthHandler(protectionSvc, cfg.Port),
+		TelemetryHandler:     handlers.NewTelemetryHandler(telemetrySvc),
+		ProtectionHandler:    handlers.NewProtectionHandler(protectionSvc),
+		DashboardHandler:     handlers.NewDashboardHandler(dashboardSvc, protectionSvc),
+		AuditHandler:         handlers.NewAuditHandler(auditSvc),
+		CveHandler:           handlers.NewCveHandler(cveSvc),
+		AgentHandler:         handlers.NewAgentHandler(cfg.DefaultTenantID),
+		NotificationsHandler: handlers.NewNotificationsHandler(notifyDispatcher),
 	})
 
 	log.Printf("🚀 [Aegis Go Control Plane] Démarré sur :%s (Architecture SOLID & Clean Architecture)", cfg.Port)

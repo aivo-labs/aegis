@@ -1,19 +1,27 @@
 use crate::collector::composite::CompositePowerSensor;
+use crate::collector::enforcer::{create_enforcer, EnforcementAction, ProcessEnforcer};
+use crate::collector::kernel_monitor::{create_process_monitor, ProcessMonitor};
 use crate::collector::processes::ProcessPowerCollector;
+use crate::collector::xdp_filter::{create_network_filter, NetworkFilter};
 use crate::collector::{CpuCollector, SensorContext};
 use crate::config::AgentConfig;
-use crate::domain::EnergyPayload;
+use crate::domain::{EnergyPayload, KernelConfinementStatus};
 use crate::publisher::TelemetryPublisher;
 use std::time::{Duration, Instant};
 use tokio::time::sleep;
 
-/// Démon de télémétrie orchestrant la boucle de mesure et publication
+/// Démon de télémétrie & confinement noyau orchestrant la boucle de mesure et publication
 pub struct TelemetryDaemon {
     pub config: AgentConfig,
     pub cpu_collector: Box<dyn CpuCollector>,
     pub sensor: CompositePowerSensor,
     pub publisher: Box<dyn TelemetryPublisher>,
     pub process_collector: ProcessPowerCollector,
+    pub process_monitor: Box<dyn ProcessMonitor>,
+    pub enforcer: Box<dyn ProcessEnforcer>,
+    pub network_filter: Box<dyn NetworkFilter>,
+    pub detected_spawns_total: u64,
+    pub killed_shells_total: u64,
 }
 
 impl TelemetryDaemon {
@@ -23,16 +31,28 @@ impl TelemetryDaemon {
         sensor: CompositePowerSensor,
         publisher: Box<dyn TelemetryPublisher>,
     ) -> Self {
+        let process_monitor = create_process_monitor(
+            vec!["/host/proc".to_string(), "/proc".to_string()],
+            &config.ebpf_obj_path,
+        );
+        let enforcer = create_enforcer(config.kill_rogue_shell);
+        let network_filter = create_network_filter(config.xdp_interface.as_deref());
+
         Self {
             config,
             cpu_collector,
             sensor,
             publisher,
             process_collector: ProcessPowerCollector::default(),
+            process_monitor,
+            enforcer,
+            network_filter,
+            detected_spawns_total: 0,
+            killed_shells_total: 0,
         }
     }
 
-    /// Exécute un cycle unitaire de mesure et de publication (parfaitement testable)
+    /// Exécute un cycle unitaire de mesure, confinement noyau et publication (testable)
     pub async fn tick(
         &mut self,
         elapsed_secs: f64,
@@ -46,17 +66,47 @@ impl TelemetryDaemon {
 
         let (power_watts, engine_source) = self.sensor.read_measurement(&ctx).await;
 
-        // Verrou n°4 (P1) : Détection temps réel de spawn de shell par un worker web (/proc)
-        let shell_spawns = crate::collector::process_spawn::scan_proc_for_shell_spawns(&[
-            "/host/proc",
-            "/proc",
-        ]);
+        // Verrou n°6C : Détection eBPF / Fallback /proc + Confinement SIGKILL optionnel
+        let shell_spawns = self.process_monitor.poll_events();
         for alert in &shell_spawns {
-            eprintln!(
-                "🚨 [ALERT P1 HOST_SHELL_SPAWN] Worker '{}' (PID {}) spawned '{}' (PID {}) -> cmd='{}'",
-                alert.parent_comm, alert.parent_pid, alert.child_comm, alert.child_pid, alert.cmdline
-            );
+            self.detected_spawns_total += 1;
+            match self.enforcer.enforce(alert) {
+                EnforcementAction::Killed { latency_ms } => {
+                    self.killed_shells_total += 1;
+                    eprintln!(
+                        "🛑 [CONFINEMENT KILLED {:.2}ms] Worker '{}' (PID {}) spawned '{}' (PID {}) -> SIGKILL envoyé | cmd='{}'",
+                        latency_ms, alert.parent_comm, alert.parent_pid, alert.child_comm, alert.child_pid, alert.cmdline
+                    );
+                }
+                EnforcementAction::DetectedOnly => {
+                    eprintln!(
+                        "🚨 [AUDIT HOST_SHELL_SPAWN] Worker '{}' (PID {}) spawned '{}' (PID {}) -> cmd='{}' (AEGIS_KILL_ROGUE_SHELL=false)",
+                        alert.parent_comm, alert.parent_pid, alert.child_comm, alert.child_pid, alert.cmdline
+                    );
+                }
+                EnforcementAction::SkippedProtectedPid => {
+                    eprintln!(
+                        "⚠️ [CONFINEMENT GUARDRAIL] PID protégé ({}) ignoré pour éviter tout arrêt système",
+                        alert.child_pid
+                    );
+                }
+                EnforcementAction::Failed(err) => {
+                    eprintln!("⚠️ [CONFINEMENT ERROR] {}", err);
+                }
+            }
         }
+
+        let xdp_stats = self.network_filter.stats();
+        let kernel_status = KernelConfinementStatus {
+            monitor_mode: self.process_monitor.mode().as_str().to_string(),
+            btf_available: self.process_monitor.capabilities().btf_available,
+            kill_switch_enabled: self.enforcer.is_kill_enabled(),
+            detected_spawns_total: self.detected_spawns_total,
+            killed_shells_total: self.killed_shells_total,
+            xdp_attached: xdp_stats.attached,
+            xdp_interface: xdp_stats.interface,
+            xdp_dropped_packets: xdp_stats.dropped_packets,
+        };
 
         // Phase v1.4 : Collecte réelle des processus actifs et ventilation RAPL par processus/conteneur
         let (processes, memory_used_mb) =
@@ -77,19 +127,21 @@ impl TelemetryDaemon {
             elapsed_secs,
         )
         .with_processes(processes, memory_used_mb)
-        .with_inventory(inventory);
+        .with_inventory(inventory)
+        .with_kernel_confinement(kernel_status);
 
         match self.publisher.publish(&payload).await {
             Ok(()) => {
                 println!(
-                    "✅ [Ingest OK] Total: {:.2}W ({}) | CPU: {:.1}% | RAM: {}Mo | Procs: {} | Delta Joules: {:.2}J | ShellSpawns: {}",
+                    "✅ [Ingest OK] Total: {:.2}W ({}) | CPU: {:.1}% | RAM: {}Mo | Procs: {} | Delta Joules: {:.2}J | ShellSpawns: {} (Killed: {})",
                     payload.power_watts,
                     engine_source,
                     payload.cpu_usage_percent,
                     payload.memory_used_mb,
                     payload.processes.len(),
                     payload.energy_joules_delta,
-                    shell_spawns.len()
+                    shell_spawns.len(),
+                    self.killed_shells_total
                 );
             }
             Err(e) => {

@@ -11,9 +11,9 @@ COPY Cargo.toml ./
 # Cache des dépendances
 RUN mkdir src && echo "pub fn dummy() {}" > src/lib.rs && echo "fn main() {}" > src/main.rs && cargo build --release && rm -rf src
 
-# Compilation du code source
+# Compilation & tests unitaires du code source
 COPY src/ ./src/
-RUN touch src/main.rs src/lib.rs && cargo build --release
+RUN touch src/main.rs src/lib.rs && cargo test -- --nocapture && cargo build --release
 
 # -----------------------------------------------------------------------------
 # Étape finale d'exécution (Alpine minimale)

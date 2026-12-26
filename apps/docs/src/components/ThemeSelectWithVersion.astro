@@ -1,0 +1,118 @@
+---
+import Default from '@astrojs/starlight/components/ThemeSelect.astro';
+import type { Props } from '@astrojs/starlight/props';
+
+const pathname = Astro.url.pathname;
+const isFr = pathname.includes('/docs/fr/') || pathname.endsWith('/docs/fr');
+const prefix = isFr ? '/docs/fr' : '/docs';
+
+const versions = [
+  { id: 'v1.5', label: isFr ? 'v1.5 (Actuelle)' : 'v1.5 (Latest)', href: `${prefix}/releases/v1-5/` },
+  { id: 'v1.4', label: 'v1.4', href: `${prefix}/releases/v1-4/` },
+  { id: 'v1.3', label: 'v1.3', href: `${prefix}/releases/v1-3/` },
+];
+
+let activeVersion = 'v1.5';
+if (pathname.includes('/releases/v1-4')) {
+  activeVersion = 'v1.4';
+} else if (pathname.includes('/releases/v1-3')) {
+  activeVersion = 'v1.3';
+}
+---
+
+<div class="aegis-header-controls">
+  <label class="aegis-version-picker" title={isFr ? 'Version de la documentation' : 'Documentation version'}>
+    <span class="sr-only">{isFr ? 'Sélectionner la version' : 'Select version'}</span>
+    <svg class="aegis-version-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="M6 3v12" />
+      <circle cx="18" cy="6" r="3" />
+      <circle cx="6" cy="18" r="3" />
+      <path d="M18 9a9 9 0 0 1-9 9" />
+    </svg>
+    <select
+      id="aegis-version-select"
+      class="aegis-version-select"
+      aria-label={isFr ? 'Version Aegis' : 'Aegis version'}
+    >
+      {versions.map((v) => (
+        <option value={v.href} selected={v.id === activeVersion}>
+          {v.label}
+        </option>
+      ))}
+    </select>
+    <svg class="aegis-version-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  </label>
+
+  <Default {...Astro.props} />
+</div>
+
+<script is:inline>
+  (() => {
+    const select = document.getElementById('aegis-version-select');
+    if (!select) return;
+    select.addEventListener('change', (e) => {
+      const target = e.target;
+      if (target && target.value) {
+        window.location.assign(target.value);
+      }
+    });
+  })();
+</script>
+
+<style>
+  .aegis-header-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .aegis-version-picker {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    color: var(--sl-color-gray-1);
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+  }
+
+  .aegis-version-picker:hover {
+    color: var(--sl-color-text-accent);
+  }
+
+  .aegis-version-icon {
+    position: absolute;
+    left: 0.55rem;
+    pointer-events: none;
+    opacity: 0.8;
+  }
+
+  .aegis-version-caret {
+    position: absolute;
+    right: 0.45rem;
+    pointer-events: none;
+    opacity: 0.75;
+  }
+
+  .aegis-version-select {
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: var(--sl-color-bg-nav);
+    color: inherit;
+    border: 1px solid var(--sl-color-hairline-light);
+    border-radius: 0.375rem;
+    padding: 0.32rem 1.75rem 0.32rem 1.85rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .aegis-version-select:hover,
+  .aegis-version-select:focus-visible {
+    border-color: var(--sl-color-text-accent);
+    outline: none;
+  }
+</style>

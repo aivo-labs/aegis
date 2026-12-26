@@ -11,6 +11,12 @@ pub struct AgentConfig {
     pub poll_interval_secs: u64,
     pub rapl_paths: Vec<String>,
     pub proc_stat_paths: Vec<String>,
+    /// Verrou n°6C : false par défaut (audit/détection temps réel), true = SIGKILL < 10 ms sur shell rogue
+    pub kill_rogue_shell: bool,
+    /// Verrou n°6C : interface réseau optionnelle pour XDP_DROP (ex: eth0)
+    pub xdp_interface: Option<String>,
+    /// Chemin vers le bytecode eBPF CO-RE compilé
+    pub ebpf_obj_path: String,
 }
 
 impl Default for AgentConfig {
@@ -30,6 +36,9 @@ impl Default for AgentConfig {
                 "/host/proc/stat".to_string(),
                 "/proc/stat".to_string(),
             ],
+            kill_rogue_shell: false,
+            xdp_interface: None,
+            ebpf_obj_path: "/etc/aegis/ebpf/aegis_kernel_guard.bpf.o".to_string(),
         }
     }
 }
@@ -52,6 +61,14 @@ impl AgentConfig {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(default.poll_interval_secs);
+        let kill_rogue_shell = env::var("AEGIS_KILL_ROGUE_SHELL")
+            .map(|v| v.trim().eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
+        let xdp_interface = env::var("AEGIS_XDP_INTERFACE")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty());
+        let ebpf_obj_path = env::var("AEGIS_EBPF_OBJ_PATH").unwrap_or(default.ebpf_obj_path);
 
         Self {
             tenant_id,
@@ -62,6 +79,9 @@ impl AgentConfig {
             poll_interval_secs,
             rapl_paths: default.rapl_paths,
             proc_stat_paths: default.proc_stat_paths,
+            kill_rogue_shell,
+            xdp_interface,
+            ebpf_obj_path,
         }
     }
 }

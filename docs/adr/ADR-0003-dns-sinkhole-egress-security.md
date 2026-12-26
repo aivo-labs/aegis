@@ -36,16 +36,19 @@ flowchart LR
     Upstream -->|Résolution IP| Conteneur
 ```
 
-### 2.1 Pipeline d'Analyse et de Décision
+### 2.1 Pipeline d'Analyse et de Décision (Implémentation Go Natif — Phase P2 / Verrou n°6A)
 
-1. **Calcul d'Entropie Shannon $H(X)$ sur le FQDN** :
-   Les noms de domaine issus d'algorithmes DGA ou de tunneling présentent une dispersion statistique des caractères anormalement élevée ($H(X) > 3.8$).
-2. **Évaluation Rapide par IA Locale Souveraine (Ollama Nimble)** :
-   Si le domaine présente un score de risque ou une entropie anormale, le modèle local System One évalue la sémantique et la structure du domaine sans faire fuiter la moindre donnée vers un cloud public.
-3. **Application du Sinkhole (0.0.0.0)** :
-   Si le domaine est classifié malveillant, la passerelle renvoie l'adresse IP `0.0.0.0`, neutralisant instantanément la connexion du malware avant même l'établissement de la socket TCP.
-4. **Audit Immuable** :
-   Chaque interception sortante alimente la table `egress_security_logs` avec l'adresse IP interne du conteneur émetteur, le FQDN ciblé, l'entropie et la latence.
+Depuis la Phase P2 (`apps/egress-gateway` porté en **Go 1.25 natif** avec `github.com/miekg/dns`, empreinte `< 15 Mo RAM`), le pipeline exécute dans l'ordre :
+
+1. **Neutralisation OAST & LOTC (`< 0.2 ms`)** : blocage immédiat des infrastructures de callbacks aveugles (`interact.sh`, `oast.*`, `burpcollaborator.net`, `canarytokens.com`) et des tunnels d'exfiltration cloud (`ngrok`, `trycloudflare.com`, `transfer.sh`).
+2. **Match CTI CrowdSec / CERT-FR & Signatures Exfil (`< 0.3 ms`)** : blocage des domaines C2 connus et des patterns reverse-shell / DNS tunneling (`revshell`, `cobaltstrike`, `dnscat`, `iodine`).
+3. **Calcul d'Entropie Shannon $H(X)$ & Évaluation IA Locale (Ollama Nimble)** :
+   Les noms de domaine issus d'algorithmes DGA ou de tunneling présentent une dispersion statistique élevée ($H(X) \ge 3.55$). Le client System One interroge Ollama localement (timeout strict `350 ms`) avec fallback heuristique déterministe.
+4. **Application du Sinkhole (`0.0.0.0` / `::`) ou Résolution Amont Réelle (`EGRESS_UPSTREAM_DNS`)** :
+   - Si le domaine est malveillant (`BLOCK` / `QUARANTINE`), la passerelle renvoie `0.0.0.0` sans émettre aucune requête externe.
+   - Si le domaine est légitime (`ALLOW`), `UDPUpstreamResolver` résout réellement le FQDN via les serveurs amont configurés (`1.1.1.1:53`, `9.9.9.9:53` par défaut) et enregistre les IP résolues dans le registre thread-safe **`DnsToIpAllowlist`** (TTL borné `[30s, 300s]`) pour bloquer les connexions TCP directes vers des IP littérales non résolues (`/api/v1/egress/verify-connection`).
+5. **Audit Immuable** :
+   Chaque interception sortante alimente la table `egress_security_logs` de façon asynchrone.
 
 ---
 
@@ -54,7 +57,9 @@ flowchart LR
 ### 3.1 Avantages (Positifs)
 * **Blocage proactif à la racine** : La menace est neutralisée au stade de la résolution DNS, rendant impossible l'établissement du canal de fuite de données.
 * **Zéro déchiffrement TLS requis** : Respect total de la vie privée et de la confidentialité des échanges applicatifs légitimes.
-* **Frugalité** : Consommation CPU négligeable, traitement en mémoire asynchrone pour ne pas ralentir les requêtes applicatives normales.
+* **Frugalité extrême** : Binaire statique Go sans runtime Node.js (`< 15 Mo RAM`), latence de filtrage sub-milliseconde.
+* **Confinement DNS-to-IP effectif** : Les IP réellement résolues alimentent automatiquement l'allowlist de contrôle des connexions sortantes.
 
 ### 3.2 Points d'Attention
 * Les conteneurs nécessitant une protection Egress doivent avoir leur résolveur DNS configuré sur l'adresse de la passerelle Aegis (`nameserver aegis_egress_gateway` ou port `5053`).
+* En environnement air-gapped, configurer `EGRESS_UPSTREAM_DNS` vers le résolveur DNS interne de l'entreprise.
