@@ -1,9 +1,11 @@
 ---
-title: Passerelle Egress (CoreDNS, Nimble 9B & Anti-Exfiltration)
-description: Filtrage sortant souverain, neutralisation des flux C2, détection algorithmique DGA, protection des agents IA et client d'inférence System One.
+title: Passerelle Egress (Go DNS Sinkhole, Résolveur Amont & Garde OAST/LOTC)
+description: Sinkhole DNS sortant en Go 1.25 natif (miekg/dns), résolution amont réelle, allowlist DNS-to-IP thread-safe, blocage OAST/LOTC, entropie DGA et System One.
 ---
 
-La passerelle **Aegis Egress** (`apps/egress-gateway`) sécurise le périmètre sortant du système d'information. Alors que la majorité des architectures de sécurité se limitent à surveiller les entrées (Ingress), Aegis Egress empêche les malwares, ransomwares, implants malveillants et **agents IA autonomes compromis** d'exfiltrer des secrets industriels ou d'établir des canaux de commande et contrôle (C2) vers l'extérieur.
+La passerelle **Aegis Egress** (`apps/egress-gateway`) est une frontière sortante compilée en **Go 1.25 natif** (< 10 Mo RAM) basée sur `miekg/dns`. Elle neutralise les serveurs C2, les relais OAST de callbacks aveugles (`interact.sh`, `oast.*`, `burpcollaborator.net`), les tunnels d'exfiltration LOTC (`ngrok`, `trycloudflare.com`) et les domaines DGA haute entropie (Sinkhole `0.0.0.0` / `::`), tout en assurant une **résolution DNS amont réelle** (`EGRESS_UPSTREAM_DNS`) qui alimente automatiquement le registre **DNS-to-IP Allowlist** (`/api/v1/egress/verify-connection`) contre les reverse-shells par IP brute.
+
+> **Nouveauté v1.5** : Binaire Go natif avec sonde CLI intégrée `--dns-query <domaine>`, bascule amont multi-serveurs (`1.1.1.1:53,9.9.9.9:53`) et zéro runtime Node.js. Voir les [Notes de version v1.5](/docs/fr/releases/v1-5/).
 
 ---
 

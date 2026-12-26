@@ -31,6 +31,19 @@ pub struct HostInventory {
     pub components: Vec<DetectedComponent>,
 }
 
+/// Posture de confinement noyau remontée par l'agent Rust (Verrou n°6C)
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct KernelConfinementStatus {
+    pub monitor_mode: String,
+    pub btf_available: bool,
+    pub kill_switch_enabled: bool,
+    pub detected_spawns_total: u64,
+    pub killed_shells_total: u64,
+    pub xdp_attached: bool,
+    pub xdp_interface: String,
+    pub xdp_dropped_packets: u64,
+}
+
 /// Structure du payload de télémétrie énergétique transmis à l'API Aegis Gate
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct EnergyPayload {
@@ -47,6 +60,8 @@ pub struct EnergyPayload {
     pub processes: Vec<ProcessEnergy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host_inventory: Option<HostInventory>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kernel_confinement: Option<KernelConfinementStatus>,
 }
 
 impl EnergyPayload {
@@ -73,6 +88,7 @@ impl EnergyPayload {
             memory_used_mb: 0,
             processes: Vec::new(),
             host_inventory: None,
+            kernel_confinement: None,
         }
     }
 
@@ -84,6 +100,11 @@ impl EnergyPayload {
 
     pub fn with_inventory(mut self, inventory: HostInventory) -> Self {
         self.host_inventory = Some(inventory);
+        self
+    }
+
+    pub fn with_kernel_confinement(mut self, status: KernelConfinementStatus) -> Self {
+        self.kernel_confinement = Some(status);
         self
     }
 }

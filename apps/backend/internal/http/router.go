@@ -15,8 +15,9 @@ type RouterParams struct {
 	ProtectionHandler *handlers.ProtectionHandler
 	DashboardHandler  *handlers.DashboardHandler
 	AuditHandler      *handlers.AuditHandler
-	CveHandler        *handlers.CveHandler
-	AgentHandler      *handlers.AgentHandler
+	CveHandler           *handlers.CveHandler
+	AgentHandler         *handlers.AgentHandler
+	NotificationsHandler *handlers.NotificationsHandler
 }
 
 // requireInternalAuth protège les routes de mutation du Control Plane (Correctif P0).
@@ -100,7 +101,13 @@ func NewRouter(p RouterParams) *http.ServeMux {
 	mux.HandleFunc("/api/v1/enroll/token", requireInternalAuth(p.AgentHandler.Token))
 	mux.HandleFunc("/api/v1/agent/enroll", p.AgentHandler.Enroll)
 
-	// 8. Cibles de simulation (Honeypot sandboxé)
+	// 8. Notifications Temps Réel Pluggables (Verrou n°6D)
+	if p.NotificationsHandler != nil {
+		mux.HandleFunc("/api/v1/notifications/status", p.NotificationsHandler.Status)
+		mux.HandleFunc("/api/v1/notifications/test", requireInternalAuth(p.NotificationsHandler.Test))
+	}
+
+	// 9. Cibles de simulation (Honeypot sandboxé)
 	RegisterHoneypotRoutes(mux)
 
 	return mux

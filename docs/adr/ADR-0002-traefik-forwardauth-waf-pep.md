@@ -45,34 +45,31 @@ sequenceDiagram
     end
 ```
 
-### 2.2 Pipeline d'Évaluation In-Memory
+### 2.2 Pipeline d'Évaluation In-Memory (Go Natif + Coraza WAF v3 OWASP CRS v4 — Phase P2 / Verrou n°6B)
 
-L'inspection WAF est orchestrée de manière déterministe et séquentielle en mémoire vive :
-1. **Contrôle d'immunité administrative** : Les adresses IP de maintenance et hôte local (`127.0.0.1`, `198.51.100.10`) sont protégées par une règle d'immunité stricte afin de proscrire tout bannissement accidentel de l'opérateur.
-2. **Vérification de la réputation IP (Fast-Path O(1))** : Recherche dans l'ensemble mémoire des adresses bannies (`ip_ban_list`). Blocage immédiat sans calcul regex coûteux.
-3. **Bypass des routes d'authentification OIDC** : Les chemins `/api/auth/*` (échange de codes d'autorisation Keycloak) sont exemptés d'analyse heuristique SQLi afin d'éviter les faux positifs sur les tokens contenant des caractères spéciaux ou tirets doubles.
-4. **Vérification de la taille de charge utile (413 Payload Too Large)** : Rejet immédiat si le corps dépasse `maxPayloadBytes` (défaut : 32 Ko).
-5. **Canonicalisation Récursive** : Décodage en boucle des encodages multiples (ex: `%252e%252e%252f` -> `../`), suppression des octets nuls (`%00`) et normalisation des commentaires SQL.
-6. **Analyse de l'Entropie de Shannon $H(X)$** : Détection des charges utiles générées par des générateurs d'aléas ou des payloads d'exfiltration masqués.
-7. **Matrice de Règles WAF Hybrides Spécialisées** :
-   * `ScannerRule` : Détection des User-Agents de scan (Nikto, Nuclei, Sqlmap, Gobuster, WPScan).
-   * `ZeroDayRule` : Détection Log4j / JNDI, PHP2Shell, CVE Spring4Shell.
-   * `RceRule` : Détection d'injections de commandes système bash/sh (`cat /etc`, `wget`, `curl`, `chmod`).
-   * `SsrfRule` : Détection des métadonnées cloud (`169.254.169.254`, AWS/GCP metadata).
-   * `SqliRule` : Détection délimitée des requêtes SQL (`UNION SELECT`, syntaxe de commentaires SQL validée).
-   * `TraversalRule` : Détection d'accès aux fichiers sensibles (`/etc/passwd`, `/etc/shadow`, `boot.ini`).
-   * `SensitiveProbeRule` : Détection de sondes `.env`, `.git`, `.aws/credentials`, `phpinfo.php`.
-   * `CmsProbeRule` : Détection de sondes WordPress (`wp-login.php`, `xmlrpc.php`, `wp-config.php`).
-   * `XssRule` : Détection des balises `<script>`, `onerror=`, `javascript:`.
+Depuis la Phase P2 (`apps/gate-proxy` porté en **Go 1.25 natif**), l'inspection WAF combine un **durcissement protocolaire Pre-WAF**, la **couche propriétaire Anti-Artex** et le moteur industriel **Coraza WAF v3 embarquant OWASP Core Rule Set v4** en mémoire :
+
+1. **Pure BFF & Bypass Contrôle** : `/api/auth/*` (OIDC PKCE + cookies AES-256-GCM avec Context-Binding), `/health` et exemptions M2M (`X-Aegis-Internal: PEP-Ingress`).
+2. **Exemption Assets Statiques** : `/_astro/*`, `/favicon.svg` et extensions statiques hors `/api/` et `/_aegis/`.
+3. **Règle 0 — Durcissement Protocolaire Pre-WAF** :
+   * Plafond volumétrique **`HTTP 413`** (`> 32 Ko`, évalué *avant* la blacklist IP et Coraza).
+   * Plafond d'en-têtes **`HTTP 431`** (`> 64` en-têtes, `> 4 Ko` unitaire, `> 8 Ko` cumulé), protection **Anti-Compression Bomb** et conformité **Multipart RFC 2046** (blocage des uploads exécutables déguisés `.jpg.php`).
+4. **Quarantaine IP, Rate-Limiting & Anti-BOLA** :
+   * Blacklist IP (`Auto-Jail` 15 min après 3 infractions critiques en 5 min), limiteur à fenêtre glissante (`60 req / 10 s -> HTTP 429`), et détection d'énumération séquentielle **BOLA/IDOR**.
+5. **Couche Propriétaire Aegis Anti-Artex** :
+   * **Canary Honeypot & Tripwire** (`/.env.canary` + ban 60 min si secret leurre rejoué), callbacks **OAST** entrants (`interact.sh`, `oast.*`), verrouillage **API Schema / Swagger / GraphQL**, **Mass Assignment / Prototype Pollution**, **Virtual Patching Zero-Day** (PHP2Shell, JNDI) et détection de **scanners / agents pentest IA** (Nikto, SQLmap, ARTEX, Hexstrike).
+6. **Moteur Coraza WAF v3 (OWASP Core Rule Set v4)** :
+   * Évaluation complète URI + en-têtes + corps (`SecRequestBodyLimit 32768`, `AEGIS_WAF_PARANOIA_LEVEL=1..4`) couvrant SQLi (`942xxx`), XSS (`941xxx`), LFI (`930xxx`), RCE (`932xxx`/`933xxx`) et violations protocolaires (`920xxx`/`921xxx`).
+7. **Réponse Durcie** : mode **Stealth Block** (`403` opaque sans fuite de règle) et **Adaptive Tarpit** borné à 50 connexions simultanées.
 
 ---
 
 ## 3. Conséquences
 
 ### 3.1 Avantages (Positifs)
-* **Performance exemplaire** : Temps moyen d'évaluation d'une requête mesuré entre **0,3 ms et 0,6 ms**.
-* **Zéro rupture de compatibilité** : Fonctionne avec n'importe quelle application conteneurisée derrière Traefik sans modifier son code source.
-* **Traçabilité totale** : Chaque décision (bloquée ou autorisée) alimente la table d'audit `security_audit_logs` de TimescaleDB pour analyse médico-légale ANSSI.
+* **Couverture industrielle OWASP CRS v4** : centaines de règles éprouvées en production compilées en mémoire dans un binaire Go statique, complétées par la défense comportementale Anti-Artex.
+* **Zéro rupture de compatibilité** : fonctionne avec n'importe quelle application conteneurisée derrière Traefik (ForwardAuth `/_aegis/verify`) ou en Reverse-Proxy direct sans modifier le code source cible.
+* **Traçabilité totale** : chaque décision alimente `security_audit_logs` avec l'ID de règle OWASP CRS racine et la latence mesurée.
 
 ### 3.2 Garde-fous & Bonnes Pratiques
 * **Isolation du middleware Traefik** : Le middleware `aegis-auth-pep` ne doit **jamais** être appliqué sur le routeur Traefik interne de Dokploy (dashboard Dokploy), assurant que l'interface d'administration reste toujours opérationnelle même en cas d'anomalie sur le WAF.

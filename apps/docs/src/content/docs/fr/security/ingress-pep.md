@@ -1,9 +1,11 @@
 ---
-title: Passerelle Ingress PEP (WAF, Pure BFF & Virtual Patching)
-description: Architecture Zero-Trust de coupure réseau, filtrage OWASP Top 10, protection overflow 413, détection d'entropie de Shannon et gestionnaire de session Pure BFF.
+title: Passerelle Ingress PEP (Coraza OWASP CRS v4, Anti-Artex & Pure BFF)
+description: Passerelle d'interception Zero-Trust en Go 1.25 natif embarquant Coraza WAF v3 (OWASP CRS v4), le bouclier Anti-Artex, le durcissement 413/431 et le Pure BFF.
 ---
 
-La passerelle **Aegis Gate PEP (Policy Enforcement Point)** constitue le bouclier réseau frontal souverain d'Aegis (`apps/gate-proxy`). Déployée en coupure réseau directe ou interfacée comme sous-requête d'authentification (`ForwardAuth`), elle inspecte chaque paquet entrant avant qu'il n'atteigne le réseau applicatif interne, garantissant une décision de sécurité déterministe en **moins de 1,5 milliseconde**.
+La passerelle **Aegis Gate PEP (Policy Enforcement Point)** (`apps/gate-proxy`) est un bouclier frontal compilé en **Go 1.25 natif** (~33 Mo RAM) embarquant **Coraza WAF v3 + OWASP Core Rule Set v4** en mémoire ainsi que la couche propriétaire **Aegis Anti-Artex** (Stealth Block `403` opaque, Adaptive Tarpit borné à 50 connexions, Canary Honeypot, verrouillage Swagger/GraphQL, Anti-BOLA et Pure BFF AES-256-GCM avec Context-Binding). Déployée en coupure directe (`:8000`) ou en Traefik `ForwardAuth` (`/_aegis/verify`), elle rend un verdict déterministe en **moins de 1,5 milliseconde**.
+
+> **Nouveauté v1.5** : Niveau de paranoïa OWASP CRS configurable (`AEGIS_WAF_PARANOIA_LEVEL=1..4`), coupe-circuit volumétrique Pre-WAF `HTTP 413` évalué avant la blacklist IP, et durcissement `HTTP 431` / Multipart RFC 2046. Voir les [Notes de version v1.5](/docs/fr/releases/v1-5/).
 
 ---
 

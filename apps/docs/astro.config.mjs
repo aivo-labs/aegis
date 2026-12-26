@@ -31,6 +31,9 @@ export default defineConfig({
       editLink: {
         baseUrl: 'https://github.com/aivo-labs/aegis/edit/main/apps/docs/',
       },
+      components: {
+        ThemeSelect: './src/components/ThemeSelectWithVersion.astro',
+      },
       customCss: [
         './src/styles/custom.css',
       ],
@@ -64,8 +67,10 @@ export default defineConfig({
             fr: '🛡️ Sécurité Zero-Trust',
           },
           items: [
-            { label: 'Ingress PEP Gateway (WAF & Scanners)', translations: { fr: 'Passerelle Ingress PEP (WAF & Scanners)' }, slug: 'security/ingress-pep' },
-            { label: 'Egress Gateway (CoreDNS & Nimble 9B)', translations: { fr: 'Passerelle Egress (CoreDNS & Nimble 9B)' }, slug: 'security/egress-gateway' },
+            { label: 'Ingress PEP (Coraza CRS v4 & Anti-Artex)', translations: { fr: 'Passerelle Ingress PEP (Coraza CRS v4 & Anti-Artex)' }, slug: 'security/ingress-pep' },
+            { label: 'Egress Gateway (Go DNS Sinkhole & OAST)', translations: { fr: 'Passerelle Egress (Go DNS Sinkhole & OAST)' }, slug: 'security/egress-gateway' },
+            { label: 'Kernel Confinement (Rust eBPF / XDP & SIGKILL)', translations: { fr: 'Confinement Noyau (Rust eBPF / XDP & SIGKILL)' }, slug: 'security/kernel-confinement' },
+            { label: 'Real-Time Notifications (Slack, Email, SMS...)', translations: { fr: 'Notifications Temps Réel (Slack, Email, SMS...)' }, slug: 'security/notifications' },
             { label: 'Passive Scanner, Legal Mandate & PQC (ML-KEM)', translations: { fr: 'Scanner Passif, Mandat Légal & PQC (ML-KEM)' }, slug: 'security/passive-scanner' },
           ],
         },
@@ -75,7 +80,7 @@ export default defineConfig({
             fr: '⚡ Énergie & Conformité ESG',
           },
           items: [
-            { label: 'Physical Metering & VS Standard (EFRAG)', translations: { fr: 'Mesure Physique & Norme VS (EFRAG)' }, slug: 'esg/telemetry' },
+            { label: 'Physical Metering, Processes & VS Standard', translations: { fr: 'Mesure Physique, Processus & Norme VS' }, slug: 'esg/telemetry' },
           ],
         },
         {
@@ -85,6 +90,17 @@ export default defineConfig({
           },
           items: [
             { label: 'Attack Simulation & Live Testing', translations: { fr: 'Simulation d\'Attaques & Tests Live' }, slug: 'pentest/banc-essai' },
+          ],
+        },
+        {
+          label: '📋 Releases & Versions',
+          translations: {
+            fr: '📋 Versions & Notes de Sortie',
+          },
+          items: [
+            { label: 'v1.5 — Go Native, Coraza CRS v4 & Alerting', translations: { fr: 'v1.5 — Go Natif, Coraza CRS v4 & Alerting' }, slug: 'releases/v1-5' },
+            { label: 'v1.4 — Multi-Server Cockpit & 2D Topology', translations: { fr: 'v1.4 — Cockpit Multi-Serveurs & Topologie 2D' }, slug: 'releases/v1-4' },
+            { label: 'v1.3 — Anti-Artex Shield & P0 Hardening', translations: { fr: 'v1.3 — Bouclier Anti-Artex & Durcissement P0' }, slug: 'releases/v1-3' },
           ],
         },
       ],

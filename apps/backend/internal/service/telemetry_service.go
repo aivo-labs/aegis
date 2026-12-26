@@ -9,12 +9,14 @@ import (
 
 	"github.com/aivo-labs/aegis/backend/internal/database"
 	"github.com/aivo-labs/aegis/backend/internal/domain"
+	"github.com/aivo-labs/aegis/backend/internal/notify"
 )
 
 type TelemetryService struct {
 	db                database.Store
 	protectionService *ProtectionService
 	defaultTenantID   string
+	notifier          *notify.Dispatcher
 }
 
 func NewTelemetryService(db database.Store, protectionService *ProtectionService, defaultTenantID string) *TelemetryService {
@@ -23,6 +25,10 @@ func NewTelemetryService(db database.Store, protectionService *ProtectionService
 		protectionService: protectionService,
 		defaultTenantID:   defaultTenantID,
 	}
+}
+
+func (s *TelemetryService) SetNotifier(dispatcher *notify.Dispatcher) {
+	s.notifier = dispatcher
 }
 
 func (s *TelemetryService) IngestEnergy(t domain.EnergyTelemetry) error {
@@ -261,6 +267,20 @@ func (s *TelemetryService) IngestIngress(t domain.IngressTelemetry) error {
 		s.checkAutoBan(clientIP, t.ThreatType)
 	}
 
+	if !isSimulated && s.notifier != nil && t.Decision == "BLOCK" {
+		sev := notify.ParseSeverity(t.Severity)
+		s.notifier.Dispatch(notify.AlertEvent{
+			Source:     "INGRESS_WAF",
+			Severity:   sev,
+			Title:      fmt.Sprintf("Attaque Ingress Bloquée (%s)", t.ThreatType),
+			Summary:    fmt.Sprintf("%s %s depuis %s — HTTP %d (%s)", t.HTTPMethod, t.RequestURI, clientIP, t.HTTPStatusReturned, t.MatchedPattern),
+			ThreatType: t.ThreatType,
+			ClientIP:   clientIP,
+			Target:     t.RequestURI,
+			Action:     t.Decision,
+		})
+	}
+
 	return nil
 }
 
@@ -299,7 +319,28 @@ func (s *TelemetryService) IngestEgress(t domain.EgressTelemetry) error {
 		database.QuoteLiteral(string(metaJSON)),
 	)
 
-	return s.db.Exec(insertSQL)
+	err := s.db.Exec(insertSQL)
+	if err == nil && s.notifier != nil && (t.Action == "BLOCK" || t.Action == "QUARANTINE") {
+		isSimulated := false
+		if t.Metadata != nil {
+			if sim, ok := t.Metadata["simulated"].(bool); ok && sim {
+				isSimulated = true
+			}
+		}
+		if !isSimulated {
+			s.notifier.Dispatch(notify.AlertEvent{
+				Source:     "EGRESS_DNS",
+				Severity:   notify.SeverityCritical,
+				Title:      fmt.Sprintf("Exfiltration Egress Bloquée (%s)", t.ThreatType),
+				Summary:    fmt.Sprintf("FQDN %s depuis %s neutralisé (Entropie=%.2f, Confiance=%.2f)", t.FQDN, clientIP, t.DomainEntropy, t.Confidence),
+				ThreatType: t.ThreatType,
+				ClientIP:   clientIP,
+				Target:     t.FQDN,
+				Action:     t.Action,
+			})
+		}
+	}
+	return err
 }
 
 func isPrivateOrLoopbackIP(ip string) bool {

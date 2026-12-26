@@ -17,6 +17,8 @@ Ces enregistrements suivent le standard **MADR (Markdown Any Decision Record)** 
 | [**ADR-0005**](./ADR-0005-greenops-frugal-rapl-telemetry.md)     | Télémétrie Frugale GreenOps & Nœud Souverain Consolidé (RAPL/Scaphandre) | **Accepté** | 2026-11-09 | GreenOps / Télémétrie / RSE |
 | [**ADR-0006**](./ADR-0006-git-workflow-staging-production.md)    | Stratégie de Branches Git, Environnements Staging (`develop` -> `aegis.baud.dev`) et Production (`main` -> `aegis.aivo.fr`) | **Accepté** | 2026-11-09 | CI/CD / DevOps / Staging |
 | [**ADR-0007**](./ADR-0007-keycloak-sso-iam-theming.md)           | Intégration Keycloak Multi-Realm & Thèmes Souverains Aivo / Aegis | **Accepté** | 2026-11-09 | IAM / Keycloak / UX |
+| [**ADR-0008**](./ADR-0008-ebpf-xdp-kernel-confinement.md)        | Confinement Noyau Rust (eBPF `sched_process_exec`, `SIGKILL` & `XDP_DROP`) avec Fallback `/proc` | **Accepté** | 2026-12-26 | Noyau / Rust / eBPF |
+| [**ADR-0009**](./ADR-0009-pluggable-realtime-notifications.md)   | Moteur de Notifications Temps Réel Pluggable Multi-Canaux (Go Stdlib Pur) | **Accepté** | 2026-12-26 | Alerting / SecOps / Backend |
 
 ---
 
