@@ -29,6 +29,7 @@ const (
 type InspectionContext struct {
 	URL        string
 	Method     string
+	Host       string
 	Headers    http.Header
 	RawBody    string
 	ByteLength int

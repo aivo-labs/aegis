@@ -26,6 +26,7 @@ type CompositeInspector struct {
 	corazaEngine      *CorazaEngine
 	ipReputation      quarantine.Manager
 	getMaxPayloadSize func() int
+	restAPIHosts      map[string]struct{}
 }
 
 // NewCompositeInspector assemble le pipeline d'inspection WAF + Anti-Artex + Coraza CRS v4.
@@ -39,6 +40,42 @@ func NewCompositeInspector(
 		ipReputation:      ipReputation,
 		getMaxPayloadSize: getMaxPayloadSize,
 	}
+}
+
+// WithRestAPIHosts configure les hôtes applicatifs REST internes (ex: internal.example.com)
+// afin d'éviter les faux positifs BOLA lors de la manipulation intensive d'objets (tâches/projets UUID).
+func (p *CompositeInspector) WithRestAPIHosts(hosts []string) *CompositeInspector {
+	if len(hosts) == 0 {
+		return p
+	}
+	if p.restAPIHosts == nil {
+		p.restAPIHosts = make(map[string]struct{}, len(hosts))
+	}
+	for _, h := range hosts {
+		if norm := normalizeHost(h); norm != "" {
+			p.restAPIHosts[norm] = struct{}{}
+		}
+	}
+	return p
+}
+
+func (p *CompositeInspector) isRestAPIHost(ctx domain.InspectionContext) bool {
+	if len(p.restAPIHosts) == 0 {
+		return false
+	}
+	candidates := []string{
+		ctx.Host,
+		ctx.Headers.Get("X-Forwarded-Host"),
+		ctx.Headers.Get("Host"),
+	}
+	for _, c := range candidates {
+		if norm := normalizeHost(c); norm != "" {
+			if _, ok := p.restAPIHosts[norm]; ok {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func isStaticAsset(rawURL string) bool {
@@ -120,8 +157,8 @@ func (p *CompositeInspector) Inspect(ctx domain.InspectionContext) domain.WafVer
 		}
 	}
 
-	// 6. Détection d'énumération séquentielle BOLA / IDOR
-	if p.ipReputation != nil {
+	// 6. Détection d'énumération séquentielle BOLA / IDOR (hors hôtes applicatifs REST internes autorisés)
+	if p.ipReputation != nil && !p.isRestAPIHost(ctx) {
 		bola := p.ipReputation.CheckBolaEnumeration(ctx.ClientIP, ctx.URL, now)
 		if bola.Enumerated {
 			v := domain.WafVerdict{
