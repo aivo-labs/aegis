@@ -26,11 +26,11 @@ import (
 func main() {
 	cfg := config.LoadFromEnv()
 
-	corazaEngine, err := waf.NewCorazaEngine(cfg.WafParanoiaLevel)
+	corazaEngine, err := waf.NewCorazaEngine(cfg.WafParanoiaLevel, cfg.RestAPIHosts...)
 	if err != nil {
 		log.Fatalf("❌ [Aegis Gate PEP] Échec d'initialisation de Coraza WAF (OWASP CRS v4) : %v", err)
 	}
-	log.Printf("🛡️ [Aegis Gate PEP — Go Natif] Coraza WAF v3 + OWASP CRS v4 initialisés (Paranoia Level=%d)", cfg.WafParanoiaLevel)
+	log.Printf("🛡️ [Aegis Gate PEP — Go Natif] Coraza WAF v3 + OWASP CRS v4 initialisés (Paranoia Level=%d, REST Hosts=%v)", cfg.WafParanoiaLevel, cfg.RestAPIHosts)
 
 	ipReputation := quarantine.NewIPReputationManager(cfg.ExemptIPs)
 	ipReputation.Unban("127.0.0.1")
@@ -43,7 +43,7 @@ func main() {
 		cfg.DefaultCanaryHoneypot,
 	)
 
-	inspector := waf.NewCompositeInspector(corazaEngine, ipReputation, state.MaxPayloadBytes)
+	inspector := waf.NewCompositeInspector(corazaEngine, ipReputation, state.MaxPayloadBytes).WithRestAPIHosts(cfg.RestAPIHosts)
 	reporter := telemetry.NewHTTPReporter(cfg.TelemetryURL)
 	forwarder := proxy.NewHTTPForwarder()
 	ipResolver := proxy.NewClientIPResolver(cfg.TrustedProxies)

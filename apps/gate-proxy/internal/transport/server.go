@@ -281,7 +281,7 @@ func (s *GateServer) handleSimulate(w http.ResponseWriter, r *http.Request) {
 
 func (s *GateServer) handleForwardAuth(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS")
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusOK)
 		return
@@ -334,6 +334,7 @@ func (s *GateServer) handleForwardAuth(w http.ResponseWriter, r *http.Request) {
 	verdict := s.inspector.Inspect(domain.InspectionContext{
 		URL:      targetURI,
 		Method:   targetMethod,
+		Host:     targetHost,
 		Headers:  r.Header,
 		ClientIP: clientIP,
 	})
@@ -495,6 +496,7 @@ func (s *GateServer) handleProxyRequest(w http.ResponseWriter, r *http.Request) 
 	verdict := s.inspector.Inspect(domain.InspectionContext{
 		URL:        reqURI,
 		Method:     r.Method,
+		Host:       extractHost(r, effectiveHost),
 		Headers:    r.Header,
 		RawBody:    string(bufferedBody),
 		ByteLength: effectiveBytes,
