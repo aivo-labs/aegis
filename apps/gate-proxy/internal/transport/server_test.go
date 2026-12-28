@@ -32,7 +32,8 @@ func (s *stubForwarder) Forward(w http.ResponseWriter, _ *http.Request, targetBa
 
 func newTestGateServer(t *testing.T) (*GateServer, *stubForwarder) {
 	t.Helper()
-	corazaEng, err := waf.NewCorazaEngine(1)
+	restHosts := []string{"internal.example.com"}
+	corazaEng, err := waf.NewCorazaEngine(1, restHosts...)
 	if err != nil {
 		t.Fatalf("coraza init failed: %v", err)
 	}
@@ -46,11 +47,12 @@ func newTestGateServer(t *testing.T) (*GateServer, *stubForwarder) {
 		TrustedProxies:           []string{"127.0.0.1", "10.0.0.0/8", "172.16.0.0/12"},
 		DefaultMaxPayloadBytes:   32768,
 		DefaultProtectionEnabled: true,
+		RestAPIHosts:             restHosts,
 		NodeMode:                 "control-plane",
 	}
 	ipRep := quarantine.NewIPReputationManager(nil)
 	state := domain.NewGateState(true, 32768, false, false, false)
-	inspector := waf.NewCompositeInspector(corazaEng, ipRep, state.MaxPayloadBytes)
+	inspector := waf.NewCompositeInspector(corazaEng, ipRep, state.MaxPayloadBytes).WithRestAPIHosts(restHosts)
 	fwd := &stubForwarder{}
 	ipRes := proxy.NewClientIPResolver(cfg.TrustedProxies)
 	auth := bff.NewAuthHandler(cfg)
@@ -111,5 +113,23 @@ func TestGateServer_ForwardAuthModeGuardAndCanary(t *testing.T) {
 	srv.ServeHTTP(recCanary, reqCanary)
 	if recCanary.Code != http.StatusOK || !strings.Contains(recCanary.Body.String(), "AEGIS_CANARY_TRAP_") {
 		t.Fatalf("expected Canary Honeypot decoy payload, got %d (%s)", recCanary.Code, recCanary.Body.String())
+	}
+
+	// 6. ForwardAuth /_aegis/verify autorise PATCH/PUT/DELETE pour internal.example.com
+	for _, method := range []string{http.MethodPatch, http.MethodPut, http.MethodDelete} {
+		reqInternal := httptest.NewRequest(http.MethodGet, "/_aegis/verify", nil)
+		reqInternal.Header.Set("X-Forwarded-Host", "internal.example.com")
+		reqInternal.Header.Set("X-Forwarded-Method", method)
+		reqInternal.Header.Set("X-Forwarded-Uri", "/api/agency/tasks/663a25eb-5de7-4edc-bb94-0c791cd4a798")
+		reqInternal.Header.Set("X-Forwarded-For", "92.157.163.164")
+		reqInternal.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0")
+		recInternal := httptest.NewRecorder()
+		srv.ServeHTTP(recInternal, reqInternal)
+		if recInternal.Code != http.StatusOK {
+			t.Fatalf("expected ForwardAuth 200 for %s on internal.example.com, got %d (%s)", method, recInternal.Code, recInternal.Body.String())
+		}
+		if allowMethods := recInternal.Header().Get("Access-Control-Allow-Methods"); !strings.Contains(allowMethods, "PATCH") || !strings.Contains(allowMethods, "DELETE") {
+			t.Fatalf("expected Access-Control-Allow-Methods to include PUT/PATCH/DELETE, got %q", allowMethods)
+		}
 	}
 }

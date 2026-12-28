@@ -3,6 +3,7 @@ package waf
 import (
 	"fmt"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -12,16 +13,27 @@ import (
 	"github.com/aivo-labs/aegis/gate-proxy/internal/domain"
 )
 
+var validHostRegex = regexp.MustCompile(`^[a-z0-9.-]+$`)
+
 // CorazaEngine encapsule une instance Coraza WAF v3 chargée avec OWASP Core Rule Set v4 en mémoire.
 type CorazaEngine struct {
 	waf           coraza.WAF
 	paranoiaLevel int
 }
 
-// NewCorazaEngine compile OWASP CRS v4 en mémoire (via embed FS) avec le niveau de paranoïa demandé (1..4).
-func NewCorazaEngine(paranoiaLevel int) (*CorazaEngine, error) {
+// NewCorazaEngine compile OWASP CRS v4 en mémoire (via embed FS) avec le niveau de paranoïa demandé (1..4)
+// et autorise les méthodes REST (PUT, PATCH, DELETE) pour les hôtes déclarés dans restAPIHosts.
+func NewCorazaEngine(paranoiaLevel int, restAPIHosts ...string) (*CorazaEngine, error) {
 	if paranoiaLevel < 1 || paranoiaLevel > 4 {
 		paranoiaLevel = 1
+	}
+
+	var restHostRule string
+	if rx := buildRestHostsRegex(restAPIHosts); rx != "" {
+		restHostRule = fmt.Sprintf(
+			`SecRule REQUEST_HEADERS:Host|REQUEST_HEADERS:X-Forwarded-Host "@rx %s" "id:900201,phase:1,pass,t:none,t:lowercase,nolog,setvar:'tx.allowed_methods=GET HEAD POST OPTIONS PUT PATCH DELETE'"`,
+			rx,
+		)
 	}
 
 	directives := fmt.Sprintf(`
@@ -37,10 +49,11 @@ SecAuditEngine Off
 SecAction "id:900000,phase:1,pass,t:none,nolog,tag:'OWASP_CRS',ver:'OWASP_CRS/4.14.0',setvar:tx.blocking_paranoia_level=%d"
 SecAction "id:900110,phase:1,pass,t:none,nolog,tag:'OWASP_CRS',ver:'OWASP_CRS/4.14.0',setvar:tx.inbound_anomaly_score_threshold=5"
 Include @crs-setup.conf.example
+%s
 Include @owasp_crs/*.conf
 # Désactivation des faux positifs protocolaires courants derrière Traefik ForwardAuth / navigateurs modernes
 SecRuleRemoveById 920170 920180 920280 920350 920420
-`, paranoiaLevel)
+`, paranoiaLevel, restHostRule)
 
 	cfg := coraza.NewWAFConfig().
 		WithRootFS(coreruleset.FS).
@@ -55,6 +68,40 @@ SecRuleRemoveById 920170 920180 920280 920350 920420
 		waf:           w,
 		paranoiaLevel: paranoiaLevel,
 	}, nil
+}
+
+func buildRestHostsRegex(hosts []string) string {
+	var patterns []string
+	seen := make(map[string]struct{}, len(hosts))
+	for _, h := range hosts {
+		norm := normalizeHost(h)
+		if norm == "" || !validHostRegex.MatchString(norm) {
+			continue
+		}
+		if _, dup := seen[norm]; dup {
+			continue
+		}
+		seen[norm] = struct{}{}
+		patterns = append(patterns, regexp.QuoteMeta(norm))
+	}
+	if len(patterns) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("^(?:%s)(?::\\d+)?$", strings.Join(patterns, "|"))
+}
+
+func normalizeHost(raw string) string {
+	h := strings.ToLower(strings.TrimSpace(raw))
+	if h == "" {
+		return ""
+	}
+	if idx := strings.Index(h, ","); idx != -1 {
+		h = strings.TrimSpace(h[:idx])
+	}
+	if idx := strings.Index(h, ":"); idx != -1 {
+		h = h[:idx]
+	}
+	return strings.TrimSpace(h)
 }
 
 // Inspect évalue la requête (URI, en-têtes, corps) à travers OWASP CRS v4 et retourne un WafVerdict si bloquée.
@@ -102,7 +149,11 @@ func (c *CorazaEngine) Inspect(ctx domain.InspectionContext, _ string, entropy f
 		}
 	}
 	if ctx.Headers.Get("Host") == "" {
-		tx.AddRequestHeader("Host", "aegis.local")
+		hostVal := strings.TrimSpace(ctx.Host)
+		if hostVal == "" {
+			hostVal = "aegis.local"
+		}
+		tx.AddRequestHeader("Host", hostVal)
 	}
 
 	if it := tx.ProcessRequestHeaders(); it != nil {
@@ -134,7 +185,7 @@ func buildCorazaVerdict(tx corazatypes.Transaction, interruptionRuleID, status i
 	for _, mr := range tx.MatchedRules() {
 		id := mr.Rule().ID()
 		msg := strings.TrimSpace(mr.Message())
-		if id >= 913000 && id < 949000 && msg != "" {
+		if id >= 911000 && id < 949000 && msg != "" {
 			_, _, score := classifyCRSRule(id)
 			if score > bestRisk {
 				bestRisk = score
@@ -186,6 +237,8 @@ func classifyCRSRule(ruleID int) (string, domain.ThreatSeverity, int) {
 			return "NODEJS_GENERIC_INJECTION", domain.SeverityCritical, 96
 		case "913":
 			return "PENTEST_SCANNER_DETECTED", domain.SeverityHigh, 91
+		case "911":
+			return "HTTP_METHOD_NOT_ALLOWED", domain.SeverityMedium, 75
 		case "920", "921":
 			// Score 75 (< seuil Auto-Jail 90) : une bizarrerie protocolaire navigateur ne doit jamais bannir une IP
 			return "HTTP_PROTOCOL_VIOLATION", domain.SeverityMedium, 75

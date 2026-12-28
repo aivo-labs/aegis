@@ -40,6 +40,7 @@ type Config struct {
 	DefaultTarpitEnabled     bool
 	DefaultCanaryHoneypot    bool
 	WafParanoiaLevel         int
+	RestAPIHosts             []string
 	UpstreamRouting          map[string]string
 	NodeMode                 string // "control-plane" ou "edge"
 	NodeHostname             string
@@ -115,6 +116,7 @@ func LoadFromEnv() Config {
 		DefaultTarpitEnabled:     strings.EqualFold(strings.TrimSpace(os.Getenv("AEGIS_TARPIT_ENABLED")), "true"),
 		DefaultCanaryHoneypot:    strings.EqualFold(strings.TrimSpace(os.Getenv("AEGIS_CANARY_HONEYPOT")), "true"),
 		WafParanoiaLevel:         paranoia,
+		RestAPIHosts:             splitCSV(os.Getenv("AEGIS_REST_API_HOSTS")),
 		UpstreamRouting:          upstreamRouting,
 		NodeMode:                 nodeMode,
 		NodeHostname:             nodeHostname,
