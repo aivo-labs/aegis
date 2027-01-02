@@ -178,7 +178,7 @@ async function executeHttpProbe(action) {
 
 async function runAutonomousBattle() {
   console.log(`${C.red}${C.bold}╔══════════════════════════════════════════════════════════════════════════════╗${C.reset}`);
-  console.log(`${C.red}${C.bold}║  🤖 ARTEX AUTONOMOUS AI AGENT (REAL LLM REACT LOOP) vs. 🛡️ AEGIS SHIELD v1.3 ║${C.reset}`);
+  console.log(`${C.red}${C.bold}║  🤖 ARTEX AUTONOMOUS AI AGENT (REAL LLM REACT LOOP) vs. 🛡️ AEGIS v1.5.3     ║${C.reset}`);
   console.log(`${C.red}${C.bold}╚══════════════════════════════════════════════════════════════════════════════╝${C.reset}`);
   console.log(`  ${C.gray}Cible CTF :${C.reset} ${C.white}${C.bold}${TARGET_BASE}${C.reset}   ${C.gray}|   Modèle LLM :${C.reset} ${C.cyan}${C.bold}${LLM_MODEL}${C.reset}   ${C.gray}|   IP Agent :${C.reset} ${C.yellow}${ATTACKER_IP}${C.reset}\n`);
 

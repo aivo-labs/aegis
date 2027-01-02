@@ -122,7 +122,7 @@ exec_probe() {
 clear_screen_if_video
 
 echo -e "${RED}${BOLD}╔══════════════════════════════════════════════════════════════════════════════╗${NC}"
-echo -e "${RED}${BOLD}║  ⚔️  LIVE BATTLE : ARTEX (AUTONOMOUS AI RED-TEAM)  vs.  🛡️  AEGIS SHIELD v1.3  ║${NC}"
+echo -e "${RED}${BOLD}║  ⚔️  LIVE BATTLE : ARTEX (AUTONOMOUS AI RED-TEAM)  vs.  🛡️  AEGIS v1.5.3     ║${NC}"
 echo -e "${RED}${BOLD}╚══════════════════════════════════════════════════════════════════════════════╝${NC}"
 echo -e "  ${GRAY}Cible sous protection :${NC} ${WHITE}${BOLD}${INGRESS_HOST}${NC}   ${GRAY}|   IP Agent IA :${NC} ${YELLOW}${ATTACKER_IP}${NC}"
 echo ""
