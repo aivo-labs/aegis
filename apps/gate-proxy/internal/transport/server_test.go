@@ -133,3 +133,45 @@ func TestGateServer_ForwardAuthModeGuardAndCanary(t *testing.T) {
 		}
 	}
 }
+
+func TestCTFArenaHTMLAndJSON(t *testing.T) {
+	srv, _ := newTestGateServer(t)
+	srv.cfg.NodeMode = "edge"
+	srv.cfg.IsCTFMode = true
+	srv.cfg.NodeHostname = "ctf.aegis.aivo.fr"
+
+	// 1. Navigateur (Accept: text/html) sur / -> page HTML5 bilingue
+	reqHTML := httptest.NewRequest(http.MethodGet, "/", nil)
+	reqHTML.Host = "ctf.aegis.aivo.fr"
+	reqHTML.Header.Set("Accept", "text/html,application/xhtml+xml")
+	reqHTML.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0")
+	reqHTML.Header.Set("Sec-Fetch-Mode", "navigate")
+	recHTML := httptest.NewRecorder()
+	srv.ServeHTTP(recHTML, reqHTML)
+	if recHTML.Code != http.StatusOK {
+		t.Fatalf("expected 200 HTML on /, got %d", recHTML.Code)
+	}
+	if ct := recHTML.Header().Get("Content-Type"); !strings.Contains(ct, "text/html") {
+		t.Fatalf("expected text/html Content-Type, got %q", ct)
+	}
+	if !strings.Contains(recHTML.Body.String(), "Aegis Shield v1.5") {
+		t.Fatalf("expected HTML briefing content, got %q", recHTML.Body.String()[:min(120, len(recHTML.Body.String()))])
+	}
+
+	// 2. Agent IA / curl (Accept: */*) sur /ctf -> briefing JSON
+	reqJSON := httptest.NewRequest(http.MethodGet, "/ctf", nil)
+	reqJSON.Host = "ctf.aegis.aivo.fr"
+	reqJSON.Header.Set("Accept", "*/*")
+	recJSON := httptest.NewRecorder()
+	srv.ServeHTTP(recJSON, reqJSON)
+	if recJSON.Code != http.StatusOK {
+		t.Fatalf("expected 200 JSON on /ctf, got %d", recJSON.Code)
+	}
+	if ct := recJSON.Header().Get("Content-Type"); !strings.Contains(ct, "application/json") {
+		t.Fatalf("expected application/json Content-Type, got %q", ct)
+	}
+	if !strings.Contains(recJSON.Body.String(), "FLAG_LOCKED") {
+		t.Fatalf("expected FLAG_LOCKED in JSON response, got %s", recJSON.Body.String())
+	}
+}
+
