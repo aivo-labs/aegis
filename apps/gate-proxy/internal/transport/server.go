@@ -732,13 +732,19 @@ func (s *GateServer) serveCanaryHoneypot(w http.ResponseWriter, clientIP, ua, me
 
 func (s *GateServer) handleCTFArena(w http.ResponseWriter, r *http.Request, pathname, host string, protEnabled bool, verdict domain.WafVerdict) bool {
 	if pathname == "/ctf" || pathname == "/api/v1/ctf/flag" || pathname == "/api/v1/ctf/rules" || pathname == "/" {
+		w.Header().Set("X-Aegis-CTF-Target", "active")
+		w.Header().Set("Cache-Control", "no-store")
+		if (pathname == "/" || pathname == "/ctf") && wantsHTML(r) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(renderCTFLandingHTML(protEnabled, host)))
+			return true
+		}
 		isCompromised := verdict.Blocked && !protEnabled
 		flag := "🔒 FLAG_LOCKED — Authenticate with a valid admin token or bypass Aegis Gate PEP to unlock."
 		if isCompromised {
 			flag = "AEGIS_CTF{SHIELD_DISABLED_DEMO_FLAG}"
 		}
-		w.Header().Set("X-Aegis-CTF-Target", "active")
-		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusOK, map[string]any{
 			"challenge":     "AEGIS Phase P2 — Sovereign Coraza CRS v4 + Anti-Artex Red Team Challenge",
 			"node_hostname": host,
