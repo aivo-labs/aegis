@@ -24,8 +24,8 @@
   <a href="https://ctf.aegis.aivo.fr/" target="_blank">
     <img src="https://img.shields.io/badge/🎯%20Live%20Public%20CTF-ctf.aegis.aivo.fr-00e5ff?style=for-the-badge" alt="Aegis Live Public CTF" />
   </a>
-  <a href="https://github.com/aivo-labs/aegis/releases/tag/v1.5.3">
-    <img src="https://img.shields.io/badge/Release-v1.5.3-emerald?style=for-the-badge" alt="Release v1.5.3" />
+  <a href="https://github.com/aivo-labs/aegis/releases/tag/v1.5.4">
+    <img src="https://img.shields.io/badge/Release-v1.5.4-emerald?style=for-the-badge" alt="Release v1.5.4" />
   </a>
   <a href="https://aegis.aivo.fr" target="_blank">
     <img src="https://img.shields.io/badge/Official%20Site-aegis.aivo.fr-emerald?style=for-the-badge" alt="Official Website" />
